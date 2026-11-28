@@ -1,0 +1,75 @@
+name: Prepare federated module publication
+description: Package, archive and retain immutable module assets before deployment
+inputs:
+  module:
+    description: Module slug
+    required: true
+  name:
+    description: Federation remote name
+    required: true
+  origin:
+    description: Public HTTPS origin
+    required: true
+  sha:
+    description: Build SHA
+    default: ${{ github.sha }}
+  lane:
+    description: Deployment lane
+    default: main
+  source:
+    description: Federation build directory
+    required: true
+  destination:
+    description: Standalone assets directory
+    required: true
+  exposes:
+    description: JSON array of exposed modules
+    required: true
+  count:
+    description: Previous versions to retain
+    default: '2'
+  token:
+    description: GitHub token with actions read permission
+    default: ${{ github.token }}
+outputs:
+  manifest:
+    description: Public manifest URL
+    value: ${{ steps.package.outputs.manifest }}
+  retained:
+    description: Restored SHAs
+    value: ${{ steps.retain.outputs.retained }}
+runs:
+  using: composite
+  steps:
+    - name: 📦 Package module
+      id: package
+      shell: bash
+      env:
+        ROD_ACTION_PATH: ${{ github.action_path }}
+        ROD_INPUT_MODULE: ${{ inputs.module }}
+        ROD_INPUT_NAME: ${{ inputs.name }}
+        ROD_INPUT_ORIGIN: ${{ inputs.origin }}
+        ROD_INPUT_SHA: ${{ inputs.sha }}
+        ROD_INPUT_SOURCE: ${{ inputs.source }}
+        ROD_INPUT_DESTINATION: ${{ inputs.destination }}
+        ROD_INPUT_EXPOSES: ${{ inputs.exposes }}
+      run: node "$ROD_ACTION_PATH/../../scripts/run-action.mjs" package-module
+    - name: ♻️ Retain previous modules
+      id: retain
+      shell: bash
+      env:
+        ROD_ACTION_PATH: ${{ github.action_path }}
+        ROD_INPUT_MODULE: ${{ inputs.module }}
+        ROD_INPUT_LANE: ${{ inputs.lane }}
+        ROD_INPUT_SHA: ${{ inputs.sha }}
+        ROD_INPUT_DESTINATION: ${{ inputs.destination }}
+        ROD_INPUT_COUNT: ${{ inputs.count }}
+        ROD_INPUT_TOKEN: ${{ inputs.token }}
+      run: node "$ROD_ACTION_PATH/../../scripts/run-action.mjs" retain-modules
+    - name: 🗄️ Archive current module
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.module }}-${{ inputs.lane }}-module-${{ inputs.sha }}
+        path: ${{ inputs.destination }}/modules/*/${{ inputs.sha }}/**
+        retention-days: 30
+        if-no-files-found: error
