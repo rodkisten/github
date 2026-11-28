@@ -1,3 +1,3 @@
 # Package module
 
-Run after the federation and standalone builds. Inputs: module slug, remote name, HTTPS origin, SHA, source and destination directories (existing workspace paths), exposes JSON array. Produces modules/<slug>/<sha>/ and rod-module.json. Does not deploy, retain older assets or install dependencies.
+Run after federation and standalone builds. Inputs: module slug, remote name, HTTPS origin, SHA, source and destination directories, exposes JSON array. Produces modules/<slug>/<sha>/ and rod-module.json, including a copy of discovery inside the immutable module. Discovery includes id/gitSha/entry and name/sha/manifest aliases. Additional host-specific metadata may still be required. Does not deploy or retain older assets.

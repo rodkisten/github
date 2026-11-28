@@ -21,5 +21,7 @@ const target = join(dest, "modules", slug, sha);
 await mkdir(target, { recursive: true });
 await cp(src, target, { recursive: true, dereference: false });
 const publicManifest = origin + "/modules/" + slug + "/" + sha + "/mf-manifest.json";
-await writeFile(join(dest, "rod-module.json"), JSON.stringify({ name, sha, manifest: publicManifest, exposes }, null, 2) + "\n");
+const discovery = JSON.stringify({ id: slug, name, gitSha: sha, sha, entry: publicManifest, manifest: publicManifest, exposes }, null, 2) + "\n";
+await writeFile(join(target, "rod-module.json"), discovery);
+await writeFile(join(dest, "rod-module.json"), discovery);
 if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "manifest=" + publicManifest + "\n");
