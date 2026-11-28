@@ -77,6 +77,27 @@ jobs:
         run: |
           test "$EXIT_CODE" = 0
           [[ "$DURATION" =~ ^[0-9]+$ ]]
+      - name: Prepare module smoke fixture
+        run: |
+          mkdir -p .module-smoke/source .module-smoke/dist
+          printf '%s\n' '{"name":"rod_smoke"}' > .module-smoke/source/mf-manifest.json
+      - name: Smoke-test module packaging
+        id: module-smoke
+        uses: ./src/package-module
+        with:
+          module: smoke
+          name: rod_smoke
+          origin: https://smoke.example.com
+          source: .module-smoke/source
+          destination: .module-smoke/dist
+          exposes: '["./App"]'
+      - name: Assert module discovery
+        env:
+          MANIFEST: ${{ steps.module-smoke.outputs.manifest }}
+        run: |
+          test "$MANIFEST" = "https://smoke.example.com/modules/smoke/$GITHUB_SHA/mf-manifest.json"
+          test -f ".module-smoke/dist/modules/smoke/$GITHUB_SHA/rod-module.json"
+          jq -e --arg sha "$GITHUB_SHA" '.gitSha == $sha and .id == "smoke"' .module-smoke/dist/rod-module.json
       - name: Generate action catalog
         run: npm run docs:actions
       - uses: actions/upload-artifact@v4

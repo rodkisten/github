@@ -1,3 +1,6 @@
+# Generated public action. DO NOT EDIT.
+# Source: src/package-module/action.yml
+
 name: Package federated module
 description: Package a built remote into immutable assets and generate discovery
 inputs:
@@ -29,14 +32,18 @@ outputs:
 runs:
   using: composite
   steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
     - id: package
       shell: bash
       env:
-        MODULE_SLUG: ${{ inputs.module }}
-        MODULE_NAME: ${{ inputs.name }}
-        MODULE_ORIGIN: ${{ inputs.origin }}
-        MODULE_SHA: ${{ inputs.sha }}
-        MODULE_SOURCE: ${{ inputs.source }}
-        MODULE_DESTINATION: ${{ inputs.destination }}
-        MODULE_EXPOSES: ${{ inputs.exposes }}
-      run: node "$GITHUB_ACTION_PATH/package.mjs"
+        ROD_INPUT_MODULE: ${{ inputs.module }}
+        ROD_INPUT_NAME: ${{ inputs.name }}
+        ROD_INPUT_ORIGIN: ${{ inputs.origin }}
+        ROD_INPUT_SHA: ${{ inputs.sha }}
+        ROD_INPUT_SOURCE: ${{ inputs.source }}
+        ROD_INPUT_DESTINATION: ${{ inputs.destination }}
+        ROD_INPUT_EXPOSES: ${{ inputs.exposes }}
+        ROD_ACTION_PATH: ${{ github.action_path }}
+      run: node "$ROD_ACTION_PATH/../scripts/run-action.mjs" package-module
