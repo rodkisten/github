@@ -1,0 +1,42 @@
+name: Package federated module
+description: Package a built remote into immutable assets and generate discovery
+inputs:
+  module:
+    description: Module path slug
+    required: true
+  name:
+    description: Federation remote name
+    required: true
+  origin:
+    description: Public HTTPS origin
+    required: true
+  sha:
+    description: Immutable build SHA
+    default: ${{ github.sha }}
+  source:
+    description: Built remote directory
+    required: true
+  destination:
+    description: Standalone assets directory
+    required: true
+  exposes:
+    description: JSON array of exposed module names
+    required: true
+outputs:
+  manifest:
+    description: Public manifest URL
+    value: ${{ steps.package.outputs.manifest }}
+runs:
+  using: composite
+  steps:
+    - id: package
+      shell: bash
+      env:
+        MODULE_SLUG: ${{ inputs.module }}
+        MODULE_NAME: ${{ inputs.name }}
+        MODULE_ORIGIN: ${{ inputs.origin }}
+        MODULE_SHA: ${{ inputs.sha }}
+        MODULE_SOURCE: ${{ inputs.source }}
+        MODULE_DESTINATION: ${{ inputs.destination }}
+        MODULE_EXPOSES: ${{ inputs.exposes }}
+      run: node "$GITHUB_ACTION_PATH/package.mjs"
