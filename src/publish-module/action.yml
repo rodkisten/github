@@ -41,6 +41,9 @@ outputs:
 runs:
   using: composite
   steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
     - name: 📦 Package module
       id: package
       shell: bash
@@ -66,10 +69,28 @@ runs:
         ROD_INPUT_COUNT: ${{ inputs.count }}
         ROD_INPUT_TOKEN: ${{ inputs.token }}
       run: node "$ROD_ACTION_PATH/../../scripts/run-action.mjs" retain-modules
+    - name: Stage current module
+      shell: bash
+      env:
+        MODULE: ${{ inputs.module }}
+        SHA: ${{ inputs.sha }}
+        DESTINATION: ${{ inputs.destination }}
+      run: |
+        stage=$(mktemp -d)
+        mkdir -p "$stage/$MODULE"
+        cp -a "$DESTINATION/modules/$MODULE/$SHA" "$stage/$MODULE/"
+        echo "ROD_MODULE_ARCHIVE=$stage" >> "$GITHUB_ENV"
     - name: 🗄️ Archive current module
       uses: actions/upload-artifact@v4
       with:
         name: ${{ inputs.module }}-${{ inputs.lane }}-module-${{ inputs.sha }}
-        path: ${{ inputs.destination }}/modules/*/${{ inputs.sha }}/**
+        path: ${{ env.ROD_MODULE_ARCHIVE }}/
         retention-days: 30
         if-no-files-found: error
+    - name: Clean archive staging
+      if: always()
+      shell: bash
+      run: |
+        if [ -n "${ROD_MODULE_ARCHIVE:-}" ]; then
+          rm -rf -- "$ROD_MODULE_ARCHIVE"
+        fi
