@@ -26,6 +26,7 @@ export async function runAction(
   name: string,
   fn: (ctx: ActionContext) => Promise<void>
 ): Promise<void> {
+  logger.resetStats();
   const started = performance.now();
   logger.info(`Starting ${name}`);
   try {
@@ -45,7 +46,12 @@ export async function runAction(
     logger.error(message, name);
     core.setFailed(message);
   } finally {
+    const stats = logger.getStats();
+    logger.divider('Execution summary');
     logger.item('Action', name);
+    logger.item('Steps', stats.total);
+    logger.item('Passed', stats.passed);
+    logger.item('Failed', stats.failed);
     logger.item('Duration', formatDuration(performance.now() - started));
     logger.item('Status', process.exitCode ? 'failed' : 'passed', true);
   }
