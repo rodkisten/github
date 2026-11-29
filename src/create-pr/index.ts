@@ -2,13 +2,13 @@ import { runAction } from '../utils/action.js';
 import { appendConversationUrl } from './helpers.js';
 import { createOrUpdatePullRequest } from './operation.js';
 
-runAction('Create or Update PR', async ({ utils, logger, style, summary, octoKit: github }) => {
+runAction('Create or Update PR', async ({ step, utils, logger, style, summary, octoKit: github }) => {
   const { getInputs, setOutputs } = utils;
   const { owner, repo } = github.context.repo;
 
   logger.banner('Create or Update PR', `${owner}/${repo}`);
 
-  const inputs = await logger.step('Validate PR inputs', () => {
+  const inputs = await step('Validate PR inputs', () => {
     const parsed = getInputs({
       token: { required: true, secret: true },
       head: { required: true },
@@ -31,7 +31,8 @@ runAction('Create or Update PR', async ({ utils, logger, style, summary, octoKit
   });
 
   const octokit = github.getOctokit(inputs.token);
-  const result = await createOrUpdatePullRequest(octokit, {
+  const result = await step('Create or update pull request', () =>
+    createOrUpdatePullRequest(octokit, {
     owner,
     repo,
     head: inputs.head,
@@ -42,28 +43,31 @@ runAction('Create or Update PR', async ({ utils, logger, style, summary, octoKit
     updateExisting: inputs['update-existing'],
     labels: inputs.labels,
     reviewers: inputs.reviewers,
-  });
+    })
+  );
 
   logger.divider('Outputs & Summary');
 
-  setOutputs({
-    number: result.number,
-    url: result.url,
-    created: result.created,
-    updated: result.updated,
-  });
+  await step('Publish outputs and summary', async () => {
+    setOutputs({
+      number: result.number,
+      url: result.url,
+      created: result.created,
+      updated: result.updated,
+    });
 
-  await summary.publish('🤖 Pull request ready', [
-    {
-      table: [
-        {
-          PR: `[#${result.number}](${result.url})`,
-          Base: inputs.base,
-          Result: result.created ? 'Created' : 'Updated',
-        },
-      ],
-    },
-  ]);
+    await summary.publish('🤖 Pull request ready', [
+      {
+        table: [
+          {
+            PR: `[#${result.number}](${result.url})`,
+            Base: inputs.base,
+            Result: result.created ? 'Created' : 'Updated',
+          },
+        ],
+      },
+    ]);
+  });
 
   logger.success(
     `Pull request #${result.number} ${result.created ? 'created' : 'updated'}: ${style.bold(result.url)}`
