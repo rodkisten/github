@@ -1,11 +1,8 @@
-import * as core from '@actions/core';
 import { runAction } from '../utils/action.js';
-import { getInputs, setOutputs } from '../utils/inputs.js';
-import { logger, style } from '../utils/logger.js';
-import { summary } from '../utils/summary.js';
-import { runCommand } from './run-command.js';
+import { runCommand } from '../utils/cmd.js';
 
-runAction('Shell Command', async () => {
+runAction('Shell Command', async ({ core, step, logger, style, summary, utils }) => {
+  const { getInputs, setOutputs } = utils;
   const inputs = getInputs({
     command: { required: true },
     shell: { default: '/bin/bash' },
@@ -14,7 +11,7 @@ runAction('Shell Command', async () => {
 
   logger.banner(inputs.title, `Shell: ${inputs.shell}`);
 
-  const result = await logger.step(inputs.title, async () => {
+  const result = await step(inputs.title, async () => {
     logger.item('Shell', inputs.shell);
     logger.item('Command', style.cyan(inputs.command), true);
 
