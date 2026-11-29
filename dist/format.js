@@ -1,1 +1,1 @@
-export{t as classify,n as formatFiles,r as listFiles,i as runFormatAction}from"./format-DOOocl1P.js";
+export{t as classify,n as formatFiles,r as listFiles,i as runFormatAction}from"./format-BJEOCGRU.js";
