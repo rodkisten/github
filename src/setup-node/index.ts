@@ -3,18 +3,20 @@ import { resolve, join } from 'node:path';
 import * as tc from '@actions/tool-cache';
 import { runAction } from '../utils/action.js';
 
-runAction('Setup Node Workspace', async ({ cmd, utils, logger, style, core }) => {
+runAction('Setup Node Workspace', async ({ step, cmd, utils, logger, style, core }) => {
   const { getInputs, setOutputs } = utils;
-  const inputs = getInputs({
+  const inputs = await step('Load workspace configuration', () =>
+    getInputs({
     'node-version': { default: '24' },
     'working-directory': { default: '.' },
     install: { type: 'boolean', default: true },
-  });
+    })
+  );
 
   const cwd = resolve(inputs['working-directory']);
   logger.banner('Setup Node Workspace', `Node ${inputs['node-version']} · ${cwd}`);
 
-  await logger.step('Verify Node.js runtime', async () => {
+  await step('Verify Node.js runtime', async () => {
     const cachedPath = tc.find('node', inputs['node-version']);
     if (cachedPath) {
       core.addPath(join(cachedPath, 'bin'));
@@ -31,7 +33,7 @@ runAction('Setup Node Workspace', async ({ cmd, utils, logger, style, core }) =>
   });
 
   if (inputs.install) {
-    await logger.step('Install workspace dependencies', async () => {
+    await step('Install workspace dependencies', async () => {
       const hasLockfile = existsSync(join(cwd, 'package-lock.json'));
       const installCmd = hasLockfile
         ? 'npm ci --no-audit --no-fund'
