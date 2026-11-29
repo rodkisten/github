@@ -72,13 +72,24 @@ function escapeGitHubCommandValue(value: string): string {
 
 const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
+export type LogEvent =
+  | { type: 'step:start'; title: string; depth: number }
+  | { type: 'step:complete'; title: string; depth: number; durationMs: number; success: boolean }
+  | { type: 'message'; level: 'info' | 'success' | 'warn' | 'error' | 'debug'; message: string; detail?: string; depth: number }
+  | { type: 'item'; key: string; value: string | number | boolean; depth: number };
+
 export interface LogAdapter {
+  event?(event: LogEvent): void;
+  transient?(line: string): void;
+  finishTransient?(line: string): void;
   write(line: string): void;
   group(title: string): void;
   endGroup(): void;
 }
 
 export const defaultLogAdapter: LogAdapter = {
+  transient: (line) => { process.stdout.write(line); },
+  finishTransient: (line) => { process.stdout.write(line); },
   write: (line) => { process.stdout.write(`${line}\n`); },
   group: (title) => { process.stdout.write(`::group::${escapeGitHubCommandValue(title)}\n`); },
   endGroup: () => { process.stdout.write('::endgroup::\n'); },
@@ -149,18 +160,21 @@ export class Logger {
   }
 
   info(message: string, detail?: string): void {
+    this.adapter.event?.({ type: 'message', level: 'info', message, detail, depth: this.depth });
     const badge = this.depth === 0 ? `${this.theme.badgeInfo(' INFO ')} ` : '';
     const extra = detail ? ` ${this.theme.dim(detail)}` : '';
     this.write(`${this.getIndent()}${badge}${message}${extra}`);
   }
 
   success(message: string, detail?: string): void {
+    this.adapter.event?.({ type: 'message', level: 'success', message, detail, depth: this.depth });
     const badge = this.depth === 0 ? `${this.theme.badgeSuccess(' DONE ')} ` : `${this.theme.green('✔')} `;
     const extra = detail ? ` ${this.theme.dim(detail)}` : '';
     this.write(`${this.getIndent(true)}${badge}${this.theme.green(message)}${extra}`);
   }
 
   warn(message: string, title?: string): void {
+    this.adapter.event?.({ type: 'message', level: 'warn', message, detail: title, depth: this.depth });
     if (IS_GITHUB_ACTIONS) {
       const titleProp = title ? ` title=${escapeGitHubCommandValue(title)}` : '';
       this.write(`::warning${titleProp}::${escapeGitHubCommandValue(message)}`);
@@ -171,6 +185,7 @@ export class Logger {
   }
 
   error(message: string, title?: string): void {
+    this.adapter.event?.({ type: 'message', level: 'error', message, detail: title, depth: this.depth });
     if (IS_GITHUB_ACTIONS) {
       const titleProp = title ? ` title=${escapeGitHubCommandValue(title)}` : '';
       this.write(`::error${titleProp}::${escapeGitHubCommandValue(message)}`);
@@ -181,6 +196,7 @@ export class Logger {
   }
 
   debug(message: string): void {
+    this.adapter.event?.({ type: 'message', level: 'debug', message, depth: this.depth });
     if (IS_GITHUB_ACTIONS) {
       this.write(`::debug::${escapeGitHubCommandValue(message)}`);
       return;
@@ -191,6 +207,7 @@ export class Logger {
   }
 
   item(key: string, value: string | number | boolean, isLast = false): void {
+    this.adapter.event?.({ type: 'item', key, value, depth: this.depth });
     const formattedValue =
       typeof value === 'boolean'
         ? value
@@ -203,6 +220,7 @@ export class Logger {
 
   async step<T>(title: string, fn: () => Promise<T> | T, options?: { group?: boolean; isSuccess?: (result: T) => boolean }): Promise<T> {
     const start = performance.now();
+    this.adapter.event?.({ type: 'step:start', title, depth: this.depth });
     const useGitHubGroup = IS_GITHUB_ACTIONS && this.depth === 0 && (options?.group ?? true);
 
     if (useGitHubGroup) {
@@ -220,6 +238,7 @@ export class Logger {
       const result = await fn();
       const elapsed = formatDuration(performance.now() - start);
       const succeeded = options?.isSuccess?.(result) ?? true;
+      this.adapter.event?.({ type: 'step:complete', title, depth: this.depth - 1, durationMs: performance.now() - start, success: succeeded });
       this.depth--;
 
       if (!succeeded) {
@@ -236,6 +255,7 @@ export class Logger {
 
       return result;
     } catch (err) {
+      this.adapter.event?.({ type: 'step:complete', title, depth: this.depth - 1, durationMs: performance.now() - start, success: false });
       const elapsed = formatDuration(performance.now() - start);
       this.depth--;
       this.write(
@@ -253,7 +273,7 @@ export class Logger {
     const start = performance.now();
     const indent = this.getIndent();
 
-    if (!IS_TTY || IS_GITHUB_ACTIONS) {
+    if (!IS_TTY || IS_GITHUB_ACTIONS || !this.adapter.transient || !this.adapter.finishTransient) {
       this.write(`${indent}${this.theme.cyan('◌')} ${label}${this.theme.dim('...')}`);
       try {
         const result = await fn();
@@ -271,7 +291,7 @@ export class Logger {
     const timer = setInterval(() => {
       const frame = this.theme.cyan(SPINNER_FRAMES[frameIndex % SPINNER_FRAMES.length]);
       const elapsed = this.theme.dim(formatDuration(performance.now() - start));
-      process.stdout.write(`\r\x1b[2K${indent}${frame} ${label} ${elapsed}`);
+      this.adapter.transient?.(`\r\x1b[2K${indent}${frame} ${label} ${elapsed}`);
       frameIndex++;
     }, 80);
 
@@ -279,12 +299,12 @@ export class Logger {
       const result = await fn();
       clearInterval(timer);
       const elapsed = this.theme.dim(`(${formatDuration(performance.now() - start)})`);
-      process.stdout.write(`\r\x1b[2K${indent}${this.theme.green('✔')} ${label} ${elapsed}\n`);
+      this.adapter.finishTransient?.(`\r\x1b[2K${indent}${this.theme.green('✔')} ${label} ${elapsed}\n`);
       return result;
     } catch (error) {
       clearInterval(timer);
       const elapsed = this.theme.dim(`(${formatDuration(performance.now() - start)})`);
-      process.stdout.write(`\r\x1b[2K${indent}${this.theme.red('✖')} ${label} ${elapsed}\n`);
+      this.adapter.finishTransient?.(`\r\x1b[2K${indent}${this.theme.red('✖')} ${label} ${elapsed}\n`);
       throw error;
     }
   }
