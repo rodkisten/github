@@ -155,17 +155,17 @@ export async function formatFiles(
   return results;
 }
 
-export async function runFormatAction({ git, utils, logger, style, summary }: ActionContext): Promise<void> {
+export async function runFormatAction({ step, git, utils, logger, style, summary }: ActionContext): Promise<void> {
   const { listWorkspaceChanges } = git;
   const { getInputs, setOutputs } = utils;
-  const inputs = getInputs({
+  const inputs = await step('Load formatter configuration', () => getInputs({
     mode: { default: 'check' },
     scope: { default: 'changed' },
     base: { default: 'origin/main' },
     lint: { type: 'boolean', default: true },
     'results-file': { default: '' },
     'commit-files-path': { default: '' },
-  });
+  }));
 
   const mode: Mode = inputs.mode === 'fix' ? 'fix' : 'check';
   const scope: Scope = inputs.scope === 'all' ? 'all' : 'changed';
@@ -173,7 +173,7 @@ export async function runFormatAction({ git, utils, logger, style, summary }: Ac
 
   logger.banner('Rod Universal Format', `${mode.toUpperCase()} · ${scope}`);
 
-  const files = await logger.step('Discover target files', () => {
+  const files = await step('Discover target files', () => {
     const discovered = listFiles(scope, base);
     logger.item('Scope', scope);
     logger.item('Base ref', base);
@@ -182,7 +182,7 @@ export async function runFormatAction({ git, utils, logger, style, summary }: Ac
   });
 
   const before = new Map(files.map((path) => [path, readFileSync(path)]));
-  const results = await logger.step(`Format & lint (${files.length} file(s))`, async () => {
+  const results = await step(`Format & lint (${files.length} file(s))`, async () => {
     const res = await logger.spin(
       `Executing formatters & linters (${mode})`,
       () => formatFiles(files, mode, inputs.lint)
