@@ -3,14 +3,14 @@ import { runAction } from '../utils/action.js';
 import { createAtomicCommit } from './operation.js';
 import { validateChanges, type FileChange } from './validate.js';
 
-runAction('App-Authored Commit', async ({ logger, git, octoKit, utils, style, summary }) => {
+runAction('App-Authored Commit', async ({ step, logger, git, octoKit, utils, style, summary }) => {
   const { owner, repo } = octoKit.context.repo;
   const { validateBranchName } = git;
   const { getInputs, setOutputs } = utils;
 
   logger.banner('App-Authored Commit', `${owner}/${repo}`);
 
-  const inputs = await logger.step('Validate inputs & file changes', () => {
+  const inputs = await step('Validate inputs & file changes', () => {
     const parsed = getInputs({
       token: { required: true, secret: true },
       branch: { required: true },
@@ -46,7 +46,8 @@ runAction('App-Authored Commit', async ({ logger, git, octoKit, utils, style, su
 
   const octokitInstance = octoKit.getOctokit(inputs.token);
 
-  const result = await createAtomicCommit(octokitInstance, {
+  const result = await step('Create atomic commit', () =>
+    createAtomicCommit(octokitInstance, {
     owner,
     repo,
     branch: inputs.branch,
@@ -55,27 +56,30 @@ runAction('App-Authored Commit', async ({ logger, git, octoKit, utils, style, su
     files: inputs.fileChanges,
     authorName: inputs['author-name'],
     authorEmail: inputs['author-email'],
-  });
+    })
+  );
 
   logger.divider('Outputs & Job Summary');
 
-  setOutputs({
-    sha: result.sha,
-    branch: inputs.branch,
-    files: result.files,
-  });
+  await step('Publish outputs and summary', async () => {
+    setOutputs({
+      sha: result.sha,
+      branch: inputs.branch,
+      files: result.files,
+    });
 
-  await summary.publish('📝 App-authored commit', [
-    {
-      table: [
-        {
-          Branch: inputs.branch,
-          Commit: result.sha,
-          Files: result.files,
-        },
-      ],
-    },
-  ]);
+    await summary.publish('📝 App-authored commit', [
+      {
+        table: [
+          {
+            Branch: inputs.branch,
+            Commit: result.sha,
+            Files: result.files,
+          },
+        ],
+      },
+    ]);
+  });
 
   logger.success(`Committed ${result.files} file(s) to ${style.bold(inputs.branch)}`);
   logger.divider('', '═');
