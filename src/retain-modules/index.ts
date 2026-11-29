@@ -108,7 +108,7 @@ runAction('Retain federated modules', async ({ utils, logger }) => {
       }
       await readFile(join(source, 'mf-manifest.json'));
       const target = join(dest, 'modules', input.module, sha);
-      await mkdir(target, { recursive: true });
+      await mkdir(join(dest, 'modules', input.module), { recursive: true });
       await cp(source, target, { recursive: true, force: false, errorOnExist: true });
       retained.push(sha);
       logger.info(`Retained ${input.module} · ${sha.slice(0, 8)} · ${input.lane}`);
