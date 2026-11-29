@@ -109,6 +109,15 @@ export class Logger {
   }
 
   private depth = 0;
+  private counts = { passed: 0, failed: 0 };
+
+  resetStats(): void {
+    this.counts = { passed: 0, failed: 0 };
+  }
+
+  getStats() {
+    return { ...this.counts, total: this.counts.passed + this.counts.failed };
+  }
 
   private getIndent(isLast = false): string {
     if (this.depth <= 0) return '';
@@ -233,38 +242,27 @@ export class Logger {
       this.write(`${this.getIndent()}${this.theme.badgeStep(' STEP ')} ${this.theme.bold(title)}`);
     }
 
+    const depth = this.depth;
     this.depth++;
+    let succeeded = false;
     try {
       const result = await fn();
-      const elapsed = formatDuration(performance.now() - start);
-      const succeeded = options?.isSuccess?.(result) ?? true;
-      this.adapter.event?.({ type: 'step:complete', title, depth: this.depth - 1, durationMs: performance.now() - start, success: succeeded });
-      this.depth--;
-
-      if (!succeeded) {
-        this.write(`${this.getIndent(true)}${this.theme.badgeError(' FAIL ')} ${this.theme.red(title)} ${this.theme.dim(`(${elapsed})`)}`);
-      } else if (this.depth === 0) {
-        this.write(
-          `${this.theme.badgeSuccess(' PASS ')} ${this.theme.bold(title)} ${this.theme.dim(`(${elapsed})`)}`
-        );
-      } else {
-        this.write(
-          `${this.getIndent(true)}${this.theme.green('✔')} ${title} ${this.theme.dim(`(${elapsed})`)}`
-        );
-      }
-
+      succeeded = options?.isSuccess?.(result) ?? true;
       return result;
-    } catch (err) {
-      this.adapter.event?.({ type: 'step:complete', title, depth: this.depth - 1, durationMs: performance.now() - start, success: false });
-      const elapsed = formatDuration(performance.now() - start);
-      this.depth--;
-      this.write(
-        `${this.getIndent(true)}${this.theme.badgeError(' FAIL ')} ${this.theme.red(title)} ${this.theme.dim(`(${elapsed})`)}`
-      );
-      throw err;
     } finally {
-      if (useGitHubGroup) {
-        this.adapter.endGroup();
+      this.depth = depth;
+      const durationMs = performance.now() - start;
+      const elapsed = formatDuration(durationMs);
+      this.counts[succeeded ? 'passed' : 'failed']++;
+      try {
+        this.adapter.event?.({ type: 'step:complete', title, depth, durationMs, success: succeeded });
+        const badge = succeeded
+          ? depth === 0 ? this.theme.badgeSuccess(' PASS ') : this.theme.green('✔')
+          : this.theme.badgeError(' FAIL ');
+        const label = succeeded ? this.theme.bold(title) : this.theme.red(title);
+        this.write(`${this.getIndent(true)}${badge} ${label} ${this.theme.dim(`(${elapsed})`)}`);
+      } finally {
+        if (useGitHubGroup) this.adapter.endGroup();
       }
     }
   }
