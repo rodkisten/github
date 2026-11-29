@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runCommand } from '../src/console/run-command.js';
+import { runCommand } from '../src/utils/cmd.js';
 
 describe('console command execution', () => {
   it('returns successful exit codes', async () => {
