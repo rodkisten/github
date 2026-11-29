@@ -445,6 +445,8 @@ Runtime: `composite`
 | `source` | Yes |  | Built remote directory |
 | `destination` | Yes |  | Standalone assets directory |
 | `exposes` | Yes |  | JSON array of exposed module names |
+| `metadata` | No | {} | Optional JSON discovery metadata (schemaVersion, contractMajor, version, standaloneUrl, capabilities) |
+| `cloudflare-headers` | No | false | Add managed immutable cache and CORS headers for Cloudflare assets |
 
 ### Outputs
 
