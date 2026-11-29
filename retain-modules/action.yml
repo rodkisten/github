@@ -1,0 +1,30 @@
+# Generated public action. DO NOT EDIT.
+# Source: src/retain-modules/action.yml
+
+name: Retain federated modules
+description: Restore previous immutable modules from artifacts in the same deployment lane
+inputs:
+  module:
+    description: Module slug
+    required: true
+  lane:
+    description: Deployment lane (main or pr followed by number)
+    default: main
+  sha:
+    description: Current build SHA
+    default: ${{ github.sha }}
+  destination:
+    description: Existing standalone assets directory
+    required: true
+  count:
+    description: Number of previous versions to retain (0 to 5)
+    default: "2"
+  token:
+    description: GitHub token with actions read permission
+    default: ${{ github.token }}
+outputs:
+  retained:
+    description: JSON array of restored SHAs
+runs:
+  using: node24
+  main: ../dist/retain-modules.js

@@ -15,16 +15,20 @@ Generated from public action manifests. Do not edit manually.
 - [format-report](#format-report): Create or update a single formatted PR summary comment
 - [format](#format): Detect changed or all repository files and format/lint using installed project tools
 - [node-ci](#node-ci): Execute configured Node test and build commands with grouped logs and a job summary
+- [package-module](#package-module): Package a built remote into immutable assets and generate discovery
 - [paths-filter](#paths-filter): Match changed GitHub files against centralized repository YAML filters
 - [preview-report](#preview-report): Publish a persistent preview dashboard for the current PR revision
+- [publish-module](#publish-module): Package, archive and retain immutable module assets before deployment
 - [publish](#publish): Commit changes directly or publish/update a pull request with Handlebars templates
 - [push](#push): Execute a GitHub operation with optional automatic App authentication
+- [retain-modules](#retain-modules): Restore previous immutable modules from artifacts in the same deployment lane
 - [run](#run): Execute a GitHub operation with optional automatic App authentication
 - [setup-node-runner](#setup-node-runner): Node 24 TypeScript runner for verifying Node runtime and installing dependencies
 - [setup-node](#setup-node): Setup Node.js with npm cache and optional deterministic install
 - [setup-pnpm](#setup-pnpm): Configure pnpm and Node.js with optional cache and frozen installation
 - [setup-rodlog](#setup-rodlog): Install the published rodlog binary with SHA-256 verification
 - [skip-ci](#skip-ci): Decide whether expensive CI jobs should be skipped while leaving a successful gate
+- [verify-module](#verify-module): Verify published discovery and immutable federation manifest
 
 ## app-token
 
@@ -424,6 +428,45 @@ None.
 
 See [authentication and operation examples](ACTION_AUTH_REFERENCE.md) for credential requirements and complete workflows.
 
+## package-module
+
+Package a built remote into immutable assets and generate discovery
+
+Runtime: `composite`
+
+### Inputs
+
+| Input | Required | Default | Description |
+|---|---|---|---|
+| `module` | Yes |  | Module path slug |
+| `name` | Yes |  | Federation remote name |
+| `origin` | Yes |  | Public HTTPS origin |
+| `sha` | No | ${{ github.sha }} | Immutable build SHA |
+| `source` | Yes |  | Built remote directory |
+| `destination` | Yes |  | Standalone assets directory |
+| `exposes` | Yes |  | JSON array of exposed module names |
+
+### Outputs
+
+| Output | Description |
+|---|---|
+| `manifest` | Public manifest URL |
+
+### Usage template
+
+```yaml
+- uses: rodkisten/github/src/package-module@main
+  with:
+    module: "<provide module>"
+    name: "<provide name>"
+    origin: "<provide origin>"
+    source: "<provide source>"
+    destination: "<provide destination>"
+    exposes: "<provide exposes>"
+```
+
+See [authentication and operation examples](ACTION_AUTH_REFERENCE.md) for credential requirements and complete workflows.
+
 ## paths-filter
 
 Match changed GitHub files against centralized repository YAML filters
@@ -505,6 +548,49 @@ Runtime: `composite`
 
 See [authentication and operation examples](ACTION_AUTH_REFERENCE.md) for credential requirements and complete workflows.
 
+## publish-module
+
+Package, archive and retain immutable module assets before deployment
+
+Runtime: `composite`
+
+### Inputs
+
+| Input | Required | Default | Description |
+|---|---|---|---|
+| `module` | Yes |  | Module slug |
+| `name` | Yes |  | Federation remote name |
+| `origin` | Yes |  | Public HTTPS origin |
+| `sha` | No | ${{ github.sha }} | Build SHA |
+| `lane` | No | main | Deployment lane |
+| `source` | Yes |  | Federation build directory |
+| `destination` | Yes |  | Standalone assets directory |
+| `exposes` | Yes |  | JSON array of exposed modules |
+| `count` | No | 2 | Previous versions to retain |
+| `token` | No | ${{ github.token }} | GitHub token with actions read permission |
+
+### Outputs
+
+| Output | Description |
+|---|---|
+| `manifest` | Public manifest URL |
+| `retained` | Restored SHAs |
+
+### Usage template
+
+```yaml
+- uses: rodkisten/github/src/publish-module@main
+  with:
+    module: "<provide module>"
+    name: "<provide name>"
+    origin: "<provide origin>"
+    source: "<provide source>"
+    destination: "<provide destination>"
+    exposes: "<provide exposes>"
+```
+
+See [authentication and operation examples](ACTION_AUTH_REFERENCE.md) for credential requirements and complete workflows.
+
 ## publish
 
 Commit changes directly or publish/update a pull request with Handlebars templates
@@ -577,6 +663,40 @@ None.
 - uses: rodkisten/github/src/push@main
   with:
     branch: "<provide branch>"
+```
+
+See [authentication and operation examples](ACTION_AUTH_REFERENCE.md) for credential requirements and complete workflows.
+
+## retain-modules
+
+Restore previous immutable modules from artifacts in the same deployment lane
+
+Runtime: `node24`
+
+### Inputs
+
+| Input | Required | Default | Description |
+|---|---|---|---|
+| `module` | Yes |  | Module slug |
+| `lane` | No | main | Deployment lane (main or pr followed by number) |
+| `sha` | No | ${{ github.sha }} | Current build SHA |
+| `destination` | Yes |  | Existing standalone assets directory |
+| `count` | No | 2 | Number of previous versions to retain (0 to 5) |
+| `token` | No | ${{ github.token }} | GitHub token with actions read permission |
+
+### Outputs
+
+| Output | Description |
+|---|---|
+| `retained` | JSON array of restored SHAs |
+
+### Usage template
+
+```yaml
+- uses: rodkisten/github/src/retain-modules@main
+  with:
+    module: "<provide module>"
+    destination: "<provide destination>"
 ```
 
 See [authentication and operation examples](ACTION_AUTH_REFERENCE.md) for credential requirements and complete workflows.
@@ -752,6 +872,39 @@ Runtime: `node24`
 - uses: rodkisten/github/src/skip-ci@main
   with:
     commit-message: "<provide commit-message>"
+```
+
+See [authentication and operation examples](ACTION_AUTH_REFERENCE.md) for credential requirements and complete workflows.
+
+## verify-module
+
+Verify published discovery and immutable federation manifest
+
+Runtime: `node24`
+
+### Inputs
+
+| Input | Required | Default | Description |
+|---|---|---|---|
+| `origin` | Yes |  | Public HTTPS origin |
+| `module` | Yes |  | Module slug |
+| `sha` | No | ${{ github.sha }} | Expected build SHA |
+| `access-client-id` | No |  | Optional Cloudflare Access service client ID |
+| `access-client-secret` | No |  | Optional Cloudflare Access service client secret |
+
+### Outputs
+
+| Output | Description |
+|---|---|
+| `manifest` | Verified manifest URL |
+
+### Usage template
+
+```yaml
+- uses: rodkisten/github/src/verify-module@main
+  with:
+    origin: "<provide origin>"
+    module: "<provide module>"
 ```
 
 See [authentication and operation examples](ACTION_AUTH_REFERENCE.md) for credential requirements and complete workflows.

@@ -1,0 +1,27 @@
+# Generated public action. DO NOT EDIT.
+# Source: src/verify-module/action.yml
+
+name: Verify federated module
+description: Verify published discovery and immutable federation manifest
+inputs:
+  origin:
+    description: Public HTTPS origin
+    required: true
+  module:
+    description: Module slug
+    required: true
+  sha:
+    description: Expected build SHA
+    default: ${{ github.sha }}
+  access-client-id:
+    description: Optional Cloudflare Access service client ID
+    required: false
+  access-client-secret:
+    description: Optional Cloudflare Access service client secret
+    required: false
+outputs:
+  manifest:
+    description: Verified manifest URL
+runs:
+  using: node24
+  main: ../dist/verify-module.js
