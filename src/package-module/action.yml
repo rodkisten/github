@@ -22,6 +22,12 @@ inputs:
   exposes:
     description: JSON array of exposed module names
     required: true
+  metadata:
+    description: Optional JSON discovery metadata (schemaVersion, contractMajor, version, standaloneUrl, capabilities)
+    default: '{}'
+  cloudflare-headers:
+    description: Add managed immutable cache and CORS headers for Cloudflare assets
+    default: 'false'
 outputs:
   manifest:
     description: Public manifest URL
@@ -42,5 +48,7 @@ runs:
         ROD_INPUT_SOURCE: ${{ inputs.source }}
         ROD_INPUT_DESTINATION: ${{ inputs.destination }}
         ROD_INPUT_EXPOSES: ${{ inputs.exposes }}
+        ROD_INPUT_METADATA: ${{ inputs.metadata }}
+        ROD_INPUT_CLOUDFLARE_HEADERS: ${{ inputs.cloudflare-headers }}
         ROD_ACTION_PATH: ${{ github.action_path }}
       run: node "$ROD_ACTION_PATH/../../scripts/run-action.mjs" package-module
