@@ -75,6 +75,7 @@ async function runFormatStep(inputs: ConsoleInputs): Promise<void> {
       'format-results': [],
       'suggested-commit': '',
     });
+    logger.info('Formatter disabled');
     return;
   }
 
@@ -129,7 +130,7 @@ async function runReportStep(
   config: ReturnType<typeof resolveConfig>
 ): Promise<void> {
   if (!inputs.report) {
-    logger.debug('Report mode disabled, skipping workflow run inspection.');
+    logger.info('Report mode disabled, skipping workflow run inspection.');
     return;
   }
 
@@ -180,15 +181,15 @@ async function runReportStep(
   });
 }
 
-runAction('Rod Actions Console', async ({ utils, logger, style, octoKit: github }) => {
+runAction('Rod Actions Console', async ({ step, utils, logger, style, octoKit: github }) => {
   const { setOutputs } = utils;
   const { owner, repo } = github.context.repo;
 
   logger.banner('Rod Actions Console', `${owner}/${repo} · Run #${github.context.runId}`);
 
-  const inputs = parseConsoleInputs();
+  const inputs = await step('Load console inputs', parseConsoleInputs);
 
-  const config = await logger.step('Resolve console configuration', async () => {
+  const config = await step('Resolve console configuration', async () => {
     const defaults = await readFile(inputs.defaultsPath, 'utf8');
     const override = await loadOptionalFile(inputs.overridePath);
     const resolved = resolveConfig(defaults, override);
