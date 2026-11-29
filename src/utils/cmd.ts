@@ -307,3 +307,22 @@ function createCmd(defaultOptions: CmdOptions = {}): CmdFactory {
 }
 
 export const cmd: CmdFactory = createCmd();
+
+export interface ProcessResult {
+  ok: boolean;
+  stdout: string;
+  stderr: string;
+  missing: boolean;
+  code: number | null;
+}
+
+export async function execute(program: string, args: string[]): Promise<ProcessResult> {
+  const result = await cmd(program, args).nothrow();
+  return {
+    ok: result.exitCode === 0,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    missing: result.missing,
+    code: result.exitCode,
+  };
+}
