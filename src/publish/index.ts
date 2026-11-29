@@ -25,7 +25,7 @@ function render(template: string, context: Record<string, unknown>, label: strin
   }
 }
 
-runAction('Publish Git Changes', async ({ git, utils, logger, style, summary, octoKit: github }) => {
+runAction('Publish Git Changes', async ({ step, git, utils, logger, style, summary, octoKit: github }) => {
   const { commitViaGitDatabase, listWorkspaceChanges, validateBranchName } = git;
   const { getInputs, setOutputs } = utils;
   registerHelpers();
@@ -40,7 +40,7 @@ runAction('Publish Git Changes', async ({ git, utils, logger, style, summary, oc
 
   const payload = context.payload as Record<string, any>;
 
-  const inputs = await logger.step('Validate publish configuration', () => {
+  const inputs = await step('Validate publish configuration', () => {
     const parsed = getInputs({
       token: { required: true, secret: true },
       mode: {
@@ -100,7 +100,7 @@ runAction('Publish Git Changes', async ({ git, utils, logger, style, summary, oc
     return { ...parsed, targetBranch };
   });
 
-  const paths = await logger.step('Inspect workspace changes', () => {
+  const paths = await step('Inspect workspace changes', () => {
     const changed = listWorkspaceChanges('HEAD');
     if (changed.length === 0) {
       throw new Error('There are no changed or untracked files to publish');
@@ -138,14 +138,16 @@ runAction('Publish Git Changes', async ({ git, utils, logger, style, summary, oc
     inputs['commit-message-template'] ||
     inputs['commit-message'] ||
     'chore: automated update';
-  const commitMessage = render(messageTemplate, templateContext, 'commit message');
+  const commitMessage = await step('Render commit message', () =>
+    render(messageTemplate, templateContext, 'commit message')
+  );
   if (!commitMessage) {
     throw new Error('Rendered commit message cannot be empty');
   }
 
   const octokit = github.getOctokit(inputs.token);
 
-  const commitResult = await logger.step(
+  const commitResult = await step(
     `Commit ${paths.length} file(s) to ${inputs.targetBranch}`,
     () =>
       commitViaGitDatabase(octokit, {
@@ -215,7 +217,8 @@ runAction('Publish Git Changes', async ({ git, utils, logger, style, summary, oc
     throw new Error('Rendered pull request title cannot be empty');
   }
 
-  const pr = await createOrUpdatePullRequest(octokit, {
+  const pr = await step('Create or update pull request', () =>
+    createOrUpdatePullRequest(octokit, {
     owner,
     repo,
     head: inputs.targetBranch,
@@ -226,7 +229,8 @@ runAction('Publish Git Changes', async ({ git, utils, logger, style, summary, oc
     updateExisting: true,
     labels: inputs.labels,
     reviewers: [],
-  });
+    })
+  );
 
   setOutputs({
     'pr-number': pr.number,
