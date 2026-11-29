@@ -3,7 +3,7 @@ import { extname } from 'node:path';
 import { runAction, type ActionContext } from '../utils/action.js';
 import { listChangedFiles, listTrackedFiles } from '../utils/git.js';
 import { logger } from '../utils/logger.js';
-import { execute } from './process.js';
+import { execute } from '../utils/cmd.js';
 import { shellDialect, shellTools } from './shell.js';
 
 export type Mode = 'check' | 'fix';
