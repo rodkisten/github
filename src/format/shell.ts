@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { logger } from '../utils/logger.js';
-import { execute, type ProcessResult } from './process.js';
+import { execute, type ProcessResult } from '../utils/cmd.js';
 
 export type ShellDialect = 'bash' | 'posix' | 'zsh';
 
