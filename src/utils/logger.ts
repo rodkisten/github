@@ -75,9 +75,10 @@ function escapeGitHubCommandValue(value: string): string {
 const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 export type LogEvent =
+  | { type: 'banner'; title: string; subtitle?: string | undefined; depth: number }
   | { type: 'step:start'; title: string; depth: number }
   | { type: 'step:complete'; title: string; depth: number; durationMs: number; success: boolean }
-  | { type: 'message'; level: 'info' | 'success' | 'warn' | 'error' | 'debug'; message: string; detail?: string; depth: number }
+  | { type: 'message'; level: 'info' | 'success' | 'warn' | 'error' | 'debug'; message: string; detail?: string | undefined; depth: number }
   | { type: 'item'; key: string; value: string | number | boolean; depth: number };
 
 export interface LogAdapter {
@@ -98,6 +99,14 @@ export const defaultLogAdapter: LogAdapter = {
 };
 
 export type LogTheme = typeof style;
+
+export const plainTheme: LogTheme = Object.fromEntries(
+  Object.keys(style).map((key) => [key, (text: string) => text])
+) as LogTheme;
+
+export function resolveLogTheme(name = process.env.ROD_LOG_THEME): LogTheme {
+  return name === 'plain' || name === 'monochrome' ? plainTheme : style;
+}
 
 export class Logger {
   constructor(
@@ -138,6 +147,7 @@ export class Logger {
   }
 
   banner(title: string, subtitle?: string): void {
+    this.adapter.event?.({ type: 'banner', title, subtitle, depth: this.depth });
     const width = getTerminalWidth();
     const badge = this.theme.badgeVite(` ⚡ ${title.toUpperCase()} `);
     const meta = subtitle ? ` ${this.theme.dim(subtitle)}` : '';
@@ -321,4 +331,4 @@ export function resolveLogAdapter(mode = process.env.ROD_LOG_FORMAT): LogAdapter
   }
 }
 
-export const logger = new Logger(resolveLogAdapter());
+export const logger = new Logger(resolveLogAdapter(), resolveLogTheme());
