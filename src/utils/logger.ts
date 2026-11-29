@@ -1,4 +1,6 @@
 import * as process from 'node:process';
+import { JsonAdapter, PlainAdapter } from './log-adapters.js';
+export { JsonAdapter, PlainAdapter, MemoryAdapter } from './log-adapters.js';
 
 const IS_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
 const IS_TTY = Boolean(process.stdout.isTTY);
@@ -308,4 +310,15 @@ export class Logger {
   }
 }
 
-export const logger = new Logger();
+export function resolveLogAdapter(mode = process.env.ROD_LOG_FORMAT): LogAdapter {
+  switch (mode) {
+    case 'json':
+      return new JsonAdapter();
+    case 'plain':
+      return new PlainAdapter();
+    default:
+      return defaultLogAdapter;
+  }
+}
+
+export const logger = new Logger(resolveLogAdapter());
