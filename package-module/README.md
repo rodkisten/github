@@ -5,3 +5,5 @@ Run after federation and standalone builds. Inputs: module slug, remote name, HT
 ### Discovery metadata
 
 Pass `metadata` as a JSON object to include `schemaVersion`, `contractMajor`, `version`, `standaloneUrl`, and `capabilities`. Identity and entry fields remain controlled by the action. Existing consumers can omit this input.
+
+Set `cloudflare-headers: 'true'` to append a managed cache/CORS block to `_headers` without replacing unrelated rules. Repeated packaging replaces only the managed block. Existing consumers remain unchanged by default.
