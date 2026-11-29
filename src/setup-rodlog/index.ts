@@ -2,9 +2,7 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import * as core from '@actions/core';
 import { runAction } from '../utils/action.js';
-import { style } from '../utils/logger.js';
 
 function resolvePlatformBinary(): string {
   const platform = process.platform;
@@ -27,35 +25,6 @@ function resolvePlatformBinary(): string {
   if (!cpu) throw new Error(`Unsupported architecture for rodlog: ${arch}`);
 
   return `rodlog_${os}_${cpu}`;
-}
-
-function printFallbackWarningBox(attemptedUrl: string, reason: string): void {
-  const width = 76;
-  const border = '═'.repeat(width);
-  const padLine = (text: string) => {
-    const clean = text.slice(0, width - 2);
-    return `║ ${clean.padEnd(width - 2)} ║`;
-  };
-
-  const box = [
-    '',
-    `╔${border}╗`,
-    padLine('⚠️  AVISO: USANDO FALLBACK TRANSPARENTE DO RODLOG'),
-    `╠${border}╣`,
-    padLine('Não foi possível baixar ou validar o binário oficial do rodlog.'),
-    padLine(`URL tentada: ${attemptedUrl}`),
-    padLine(`Motivo: ${reason}`),
-    padLine(''),
-    padLine('Um wrapper transparente foi criado: tudo após "--" será executado'),
-    padLine('diretamente sem interromper o pipeline.'),
-    `╚${border}╝`,
-    '',
-  ].join('\n');
-
-  console.warn(style.yellow ? style.yellow(style.bold(box)) : box);
-  core.warning(
-    `[rodlog fallback] Falha ao baixar de ${attemptedUrl} (${reason}). Usando wrapper transparente.`
-  );
 }
 
 function installFallbackScript(targetPath: string): void {
@@ -89,7 +58,7 @@ process.exit(result.status ?? 1);
   chmodSync(targetPath, 0o755);
 }
 
-runAction('Setup rodlog', async ({ cmd, utils, logger, style, summary, core }) => {
+runAction('Setup rodlog', async ({ step, cmd, utils, logger, style, summary, core }) => {
   const { getInputs, setOutputs } = utils;
   const inputs = getInputs({
     'release-base': { default: 'https://rodkisten.github.io/rodlog/releases' },
@@ -110,7 +79,7 @@ runAction('Setup rodlog', async ({ cmd, utils, logger, style, summary, core }) =
 
     logger.banner('Setup rodlog', `${binaryName} · SHA-256 verified`);
 
-    await logger.step('Download & verify rodlog binary', async () => {
+    await step('Download & verify rodlog binary', async () => {
       logger.item('Mirror', baseUrl);
       logger.item('Artifact', binaryName, true);
 
@@ -170,13 +139,13 @@ runAction('Setup rodlog', async ({ cmd, utils, logger, style, summary, core }) =
     usedFallback = true;
     fallbackReason = err instanceof Error ? err.message : String(err);
 
-    printFallbackWarningBox(attemptedUrl, fallbackReason);
-
-    mkdirSync(runnerTemp, { recursive: true });
-    installFallbackScript(targetPath);
-    core.addPath(runnerTemp);
-
-    logger.item('Fallback wrapper', targetPath, true);
+    logger.warn(`Download failed: ${fallbackReason}`, 'rodlog fallback');
+    await step('Install transparent fallback wrapper', () => {
+      mkdirSync(runnerTemp, { recursive: true });
+      installFallbackScript(targetPath);
+      core.addPath(runnerTemp);
+      logger.item('Fallback wrapper', targetPath, true);
+    });
   }
 
   setOutputs({
