@@ -26,7 +26,18 @@ const target = join(dest, "modules", slug, sha);
 await mkdir(target, { recursive: true });
 await cp(src, target, { recursive: true, dereference: false });
 const publicManifest = origin + "/modules/" + slug + "/" + sha + "/mf-manifest.json";
-const discovery = JSON.stringify({ id: slug, name, gitSha: sha, sha, entry: publicManifest, manifest: publicManifest, exposes }, null, 2) + "\n";
+const metadata: unknown = JSON.parse(utils.getInputs({ metadata: { default: '{}' } }).metadata || '{}');
+if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) throw Error('Invalid discovery metadata');
+const extra = metadata as Record<string, unknown>;
+const allowed = new Set(['schemaVersion', 'contractMajor', 'version', 'standaloneUrl', 'capabilities']);
+if (Object.keys(extra).some(key => !allowed.has(key))) throw Error('Unsupported discovery metadata');
+for (const key of ['schemaVersion', 'contractMajor']) {
+  if (key in extra && (!Number.isInteger(extra[key]) || Number(extra[key]) < 1)) throw Error('Invalid ' + key);
+}
+if ('version' in extra && (typeof extra.version !== 'string' || !extra.version.trim())) throw Error('Invalid version');
+if ('standaloneUrl' in extra && extra.standaloneUrl !== origin) throw Error('Standalone URL must match origin');
+if ('capabilities' in extra && (!Array.isArray(extra.capabilities) || extra.capabilities.some(value => typeof value !== 'string' || !value.trim()))) throw Error('Invalid capabilities');
+const discovery = JSON.stringify({ ...extra, id: slug, name, gitSha: sha, sha, entry: publicManifest, manifest: publicManifest, exposes }, null, 2) + "\n";
 await writeFile(join(target, "rod-module.json"), discovery);
 await writeFile(join(dest, "rod-module.json"), discovery);
 logger.info(`Packaged ${slug} · ${sha.slice(0, 8)}`);
