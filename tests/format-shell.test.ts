@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { shellDialect, shellTools } from '../src/format/shell.js';
-import type { ProcessResult } from '../src/format/process.js';
+import type { ProcessResult } from '../src/utils/cmd.js';
 
 const ok: ProcessResult = { ok: true, stdout: '', stderr: '', missing: false, code: 0 };
 describe('shell dialect detection and validation', () => {
