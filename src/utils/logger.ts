@@ -72,30 +72,54 @@ function escapeGitHubCommandValue(value: string): string {
 
 const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
+export interface LogAdapter {
+  write(line: string): void;
+  group(title: string): void;
+  endGroup(): void;
+}
+
+export const defaultLogAdapter: LogAdapter = {
+  write: (line) => { process.stdout.write(`${line}\n`); },
+  group: (title) => { process.stdout.write(`::group::${escapeGitHubCommandValue(title)}\n`); },
+  endGroup: () => { process.stdout.write('::endgroup::\n'); },
+};
+
+export type LogTheme = typeof style;
+
 export class Logger {
+  constructor(
+    private adapter: LogAdapter = defaultLogAdapter,
+    private theme: LogTheme = style
+  ) {}
+
+  configure(options: { adapter?: LogAdapter; theme?: Partial<LogTheme> }): void {
+    if (options.adapter) this.adapter = options.adapter;
+    if (options.theme) this.theme = { ...this.theme, ...options.theme };
+  }
+
   private depth = 0;
 
   private getIndent(isLast = false): string {
     if (this.depth <= 0) return '';
-    const parentGuides = style.gray('│  ').repeat(Math.max(0, this.depth - 1));
-    const branch = style.gray(isLast ? '└─ ' : '├─ ');
+    const parentGuides = this.theme.gray('│  ').repeat(Math.max(0, this.depth - 1));
+    const branch = this.theme.gray(isLast ? '└─ ' : '├─ ');
     return `${parentGuides}${branch}`;
   }
 
   private getContinuationIndent(): string {
     if (this.depth <= 0) return '  ';
-    return style.gray('│  ').repeat(this.depth);
+    return this.theme.gray('│  ').repeat(this.depth);
   }
 
   private write(line: string): void {
-    process.stdout.write(`${line}\n`);
+    this.adapter.write(line);
   }
 
   banner(title: string, subtitle?: string): void {
     const width = getTerminalWidth();
-    const badge = style.badgeVite(` ⚡ ${title.toUpperCase()} `);
-    const meta = subtitle ? ` ${style.dim(subtitle)}` : '';
-    const line = style.magenta('═'.repeat(width));
+    const badge = this.theme.badgeVite(` ⚡ ${title.toUpperCase()} `);
+    const meta = subtitle ? ` ${this.theme.dim(subtitle)}` : '';
+    const line = this.theme.magenta('═'.repeat(width));
 
     this.write('');
     this.write(line);
@@ -107,10 +131,10 @@ export class Logger {
     const width = getTerminalWidth();
     const indentOffset = this.depth * 3;
     const availableWidth = Math.max(10, width - indentOffset);
-    const prefix = this.depth > 0 ? style.gray('│  ').repeat(this.depth) : '';
+    const prefix = this.depth > 0 ? this.theme.gray('│  ').repeat(this.depth) : '';
 
     if (!label) {
-      this.write(`${prefix}${style.gray(char.repeat(availableWidth))}`);
+      this.write(`${prefix}${this.theme.gray(char.repeat(availableWidth))}`);
       return;
     }
 
@@ -120,20 +144,20 @@ export class Logger {
     const leftLen = 2;
     const rightLen = Math.max(2, remaining - leftLen);
 
-    const line = `${style.gray(char.repeat(leftLen))}${style.cyan(style.bold(cleanLabel))}${style.gray(char.repeat(rightLen))}`;
+    const line = `${this.theme.gray(char.repeat(leftLen))}${this.theme.cyan(this.theme.bold(cleanLabel))}${this.theme.gray(char.repeat(rightLen))}`;
     this.write(`${prefix}${line}`);
   }
 
   info(message: string, detail?: string): void {
-    const badge = this.depth === 0 ? `${style.badgeInfo(' INFO ')} ` : '';
-    const extra = detail ? ` ${style.dim(detail)}` : '';
+    const badge = this.depth === 0 ? `${this.theme.badgeInfo(' INFO ')} ` : '';
+    const extra = detail ? ` ${this.theme.dim(detail)}` : '';
     this.write(`${this.getIndent()}${badge}${message}${extra}`);
   }
 
   success(message: string, detail?: string): void {
-    const badge = this.depth === 0 ? `${style.badgeSuccess(' DONE ')} ` : `${style.green('✔')} `;
-    const extra = detail ? ` ${style.dim(detail)}` : '';
-    this.write(`${this.getIndent(true)}${badge}${style.green(message)}${extra}`);
+    const badge = this.depth === 0 ? `${this.theme.badgeSuccess(' DONE ')} ` : `${this.theme.green('✔')} `;
+    const extra = detail ? ` ${this.theme.dim(detail)}` : '';
+    this.write(`${this.getIndent(true)}${badge}${this.theme.green(message)}${extra}`);
   }
 
   warn(message: string, title?: string): void {
@@ -142,8 +166,8 @@ export class Logger {
       this.write(`::warning${titleProp}::${escapeGitHubCommandValue(message)}`);
       return;
     }
-    const badge = `${style.badgeWarn(' WARN ')} `;
-    this.write(`${this.getIndent()}${badge}${style.yellow(message)}`);
+    const badge = `${this.theme.badgeWarn(' WARN ')} `;
+    this.write(`${this.getIndent()}${badge}${this.theme.yellow(message)}`);
   }
 
   error(message: string, title?: string): void {
@@ -152,8 +176,8 @@ export class Logger {
       this.write(`::error${titleProp}::${escapeGitHubCommandValue(message)}`);
       return;
     }
-    const badge = `${style.badgeError(' FAIL ')} `;
-    this.write(`${this.getIndent(true)}${badge}${style.red(message)}`);
+    const badge = `${this.theme.badgeError(' FAIL ')} `;
+    this.write(`${this.getIndent(true)}${badge}${this.theme.red(message)}`);
   }
 
   debug(message: string): void {
@@ -162,7 +186,7 @@ export class Logger {
       return;
     }
     if (process.env.RUNNER_DEBUG === '1' || process.env.DEBUG) {
-      this.write(`${this.getContinuationIndent()}${style.badgeMuted(' DEBUG ')} ${style.dim(message)}`);
+      this.write(`${this.getContinuationIndent()}${this.theme.badgeMuted(' DEBUG ')} ${this.theme.dim(message)}`);
     }
   }
 
@@ -170,11 +194,11 @@ export class Logger {
     const formattedValue =
       typeof value === 'boolean'
         ? value
-          ? style.green('true')
-          : style.gray('false')
-        : style.cyan(String(value));
+          ? this.theme.green('true')
+          : this.theme.gray('false')
+        : this.theme.cyan(String(value));
 
-    this.write(`${this.getIndent(isLast)}${style.dim(`${key}:`)} ${formattedValue}`);
+    this.write(`${this.getIndent(isLast)}${this.theme.dim(`${key}:`)} ${formattedValue}`);
   }
 
   async step<T>(title: string, fn: () => Promise<T> | T, options?: { group?: boolean; isSuccess?: (result: T) => boolean }): Promise<T> {
@@ -182,13 +206,13 @@ export class Logger {
     const useGitHubGroup = IS_GITHUB_ACTIONS && this.depth === 0 && (options?.group ?? true);
 
     if (useGitHubGroup) {
-      this.write(`::group::${title}`);
+      this.adapter.group(title);
     }
 
     if (this.depth === 0) {
       this.divider(title);
     } else {
-      this.write(`${this.getIndent()}${style.badgeStep(' STEP ')} ${style.bold(title)}`);
+      this.write(`${this.getIndent()}${this.theme.badgeStep(' STEP ')} ${this.theme.bold(title)}`);
     }
 
     this.depth++;
@@ -199,14 +223,14 @@ export class Logger {
       this.depth--;
 
       if (!succeeded) {
-        this.write(`${this.getIndent(true)}${style.badgeError(' FAIL ')} ${style.red(title)} ${style.dim(`(${elapsed})`)}`);
+        this.write(`${this.getIndent(true)}${this.theme.badgeError(' FAIL ')} ${this.theme.red(title)} ${this.theme.dim(`(${elapsed})`)}`);
       } else if (this.depth === 0) {
         this.write(
-          `${style.badgeSuccess(' PASS ')} ${style.bold(title)} ${style.dim(`(${elapsed})`)}`
+          `${this.theme.badgeSuccess(' PASS ')} ${this.theme.bold(title)} ${this.theme.dim(`(${elapsed})`)}`
         );
       } else {
         this.write(
-          `${this.getIndent(true)}${style.green('✔')} ${title} ${style.dim(`(${elapsed})`)}`
+          `${this.getIndent(true)}${this.theme.green('✔')} ${title} ${this.theme.dim(`(${elapsed})`)}`
         );
       }
 
@@ -215,12 +239,12 @@ export class Logger {
       const elapsed = formatDuration(performance.now() - start);
       this.depth--;
       this.write(
-        `${this.getIndent(true)}${style.badgeError(' FAIL ')} ${style.red(title)} ${style.dim(`(${elapsed})`)}`
+        `${this.getIndent(true)}${this.theme.badgeError(' FAIL ')} ${this.theme.red(title)} ${this.theme.dim(`(${elapsed})`)}`
       );
       throw err;
     } finally {
       if (useGitHubGroup) {
-        this.write('::endgroup::');
+        this.adapter.endGroup();
       }
     }
   }
@@ -230,23 +254,23 @@ export class Logger {
     const indent = this.getIndent();
 
     if (!IS_TTY || IS_GITHUB_ACTIONS) {
-      this.write(`${indent}${style.cyan('◌')} ${label}${style.dim('...')}`);
+      this.write(`${indent}${this.theme.cyan('◌')} ${label}${this.theme.dim('...')}`);
       try {
         const result = await fn();
         const elapsed = formatDuration(performance.now() - start);
-        this.write(`${indent}${style.green('●')} ${label} ${style.dim(`(${elapsed})`)}`);
+        this.write(`${indent}${this.theme.green('●')} ${label} ${this.theme.dim(`(${elapsed})`)}`);
         return result;
       } catch (error) {
         const elapsed = formatDuration(performance.now() - start);
-        this.write(`${indent}${style.red('✖')} ${label} ${style.dim(`(${elapsed})`)}`);
+        this.write(`${indent}${this.theme.red('✖')} ${label} ${this.theme.dim(`(${elapsed})`)}`);
         throw error;
       }
     }
 
     let frameIndex = 0;
     const timer = setInterval(() => {
-      const frame = style.cyan(SPINNER_FRAMES[frameIndex % SPINNER_FRAMES.length]);
-      const elapsed = style.dim(formatDuration(performance.now() - start));
+      const frame = this.theme.cyan(SPINNER_FRAMES[frameIndex % SPINNER_FRAMES.length]);
+      const elapsed = this.theme.dim(formatDuration(performance.now() - start));
       process.stdout.write(`\r\x1b[2K${indent}${frame} ${label} ${elapsed}`);
       frameIndex++;
     }, 80);
@@ -254,13 +278,13 @@ export class Logger {
     try {
       const result = await fn();
       clearInterval(timer);
-      const elapsed = style.dim(`(${formatDuration(performance.now() - start)})`);
-      process.stdout.write(`\r\x1b[2K${indent}${style.green('✔')} ${label} ${elapsed}\n`);
+      const elapsed = this.theme.dim(`(${formatDuration(performance.now() - start)})`);
+      process.stdout.write(`\r\x1b[2K${indent}${this.theme.green('✔')} ${label} ${elapsed}\n`);
       return result;
     } catch (error) {
       clearInterval(timer);
-      const elapsed = style.dim(`(${formatDuration(performance.now() - start)})`);
-      process.stdout.write(`\r\x1b[2K${indent}${style.red('✖')} ${label} ${elapsed}\n`);
+      const elapsed = this.theme.dim(`(${formatDuration(performance.now() - start)})`);
+      process.stdout.write(`\r\x1b[2K${indent}${this.theme.red('✖')} ${label} ${elapsed}\n`);
       throw error;
     }
   }
