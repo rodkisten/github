@@ -9,10 +9,10 @@ import { workflowSections } from './metrics.js';
 import { bundleSections, parseSnapshot, historicalSection } from './bundle.js';
 import { gitSections, previousVerifiedSha } from './git.js';
 
-runAction('Rod Preview Report', async ({ utils, logger, octoKit: github }) => {
+runAction('Rod Preview Report', async ({ step, utils, logger, octoKit: github }) => {
   const { getInputs, setOutputs } = utils;
   const { owner, repo } = github.context.repo;
-  const inputs = getInputs({
+  const inputs = await step('Load preview report inputs', () => getInputs({
     'github-token': { required: true, secret: true },
     'pr-number': { required: true, parse: raw => {
       const n = Number(raw);
@@ -24,23 +24,23 @@ runAction('Rod Preview Report', async ({ utils, logger, octoKit: github }) => {
     'baseline-file': { default: '' },
     'history-artifact': { default: '' },
     'bot-login': { default: 'github-actions[bot]' },
-  });
-  const report = parseReport(JSON.parse(readFileSync(inputs['results-file'], 'utf8')));
+  }));
+  const report = await step('Read preview results', () => parseReport(JSON.parse(readFileSync(inputs['results-file'], 'utf8'))));
   const api = github.getOctokit(inputs['github-token']);
   const pull_number = inputs['pr-number'];
-  const pr = await api.rest.pulls.get({ owner, repo, pull_number });
+  const pr = await step('Fetch pull request', () => api.rest.pulls.get({ owner, repo, pull_number }));
   if (pr.data.state !== 'open' || pr.data.head.sha !== report.sha) {
     logger.info('Skipping stale or closed PR report');
     return;
   }
   const login = inputs['bot-login'];
-  const comments = await api.paginate(api.rest.issues.listComments, { owner, repo, issue_number: pull_number, per_page: 100 });
+  const comments = await step('Find existing report comment', () => api.paginate(api.rest.issues.listComments, { owner, repo, issue_number: pull_number, per_page: 100 }));
   const existing = comments.find(c => c.body?.startsWith(MARKER) && c.user?.login === login);
   const params = { owner, repo, pull_number, per_page: 100 };
-  const [commits, files] = await Promise.all([
+  const [commits, files] = await step('Collect commits and changed files', () => Promise.all([
     api.paginate(api.rest.pulls.listCommits, params),
     api.paginate(api.rest.pulls.listFiles, params),
-  ]);
+  ]));
   const sections = gitSections(commits, files, {
     commits: pr.data.commits, files: pr.data.changed_files,
     additions: pr.data.additions, deletions: pr.data.deletions,
@@ -95,7 +95,7 @@ runAction('Rod Preview Report', async ({ utils, logger, octoKit: github }) => {
       sections.push({ title: 'Since last verified preview', rows: [{ label: 'Comparison', value: 'Unavailable' }] });
     }
   }
-  const latest = await api.rest.pulls.get({ owner, repo, pull_number });
+  const latest = await step('Verify PR revision before publishing', () => api.rest.pulls.get({ owner, repo, pull_number }));
   if (latest.data.state !== 'open' || latest.data.head.sha !== report.sha || latest.data.base.sha !== pr.data.base.sha) {
     logger.info('Skipping report because PR changed during collection');
     return;
@@ -103,8 +103,8 @@ runAction('Rod Preview Report', async ({ utils, logger, octoKit: github }) => {
   const verified = report.status === 'success' ? report.sha : previous;
   const body = renderReport({ ...report, sections: [...(report.sections ?? []), ...sections] }, owner + '/' + repo, github.context.runId)
     + (verified ? '\n<!-- rod-preview-verified-sha:' + verified + ' -->' : '');
-  const result = existing
+  const result = await step('Upsert preview report comment', async () => existing
     ? await api.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
-    : await api.rest.issues.createComment({ owner, repo, issue_number: pull_number, body });
-  setOutputs({ 'comment-url': result.data.html_url });
+    : await api.rest.issues.createComment({ owner, repo, issue_number: pull_number, body }));
+  await step('Publish report outputs', () => setOutputs({ 'comment-url': result.data.html_url }));
 });
