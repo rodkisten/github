@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { runAction, type ActionContext } from '../utils/action.js';
-import { style } from '../utils/logger.js';
 
 export type ReportResult = {
   language: string;
@@ -60,7 +59,7 @@ export function reportMarkdown(
   ].join('\n');
 }
 
-export async function runFormatReportAction({ git, utils, logger, style, octoKit: github }: ActionContext): Promise<void> {
+export async function runFormatReportAction({ step, git, utils, logger, style, octoKit: github }: ActionContext): Promise<void> {
   const { gitSync } = git;
   const { getInputs, setOutputs } = utils;
   const { owner, repo } = github.context.repo;
@@ -84,7 +83,7 @@ export async function runFormatReportAction({ git, utils, logger, style, octoKit
 
   logger.banner('Rod Format PR Report', `${owner}/${repo} · PR #${inputs['pr-number']}`);
 
-  const body = await logger.step('Build PR report markdown', () => {
+  const body = await step('Build PR report markdown', () => {
     const results = JSON.parse(readFileSync(inputs['results-file'], 'utf8')) as ReportResult[];
     const changed = gitSync(['diff', '--name-only', 'HEAD']).split('\n').filter(Boolean);
 
@@ -97,7 +96,7 @@ export async function runFormatReportAction({ git, utils, logger, style, octoKit
 
   const octokit = github.getOctokit(inputs['github-token']);
 
-  await logger.step('Upsert sticky PR comment', async () => {
+  await step('Upsert sticky PR comment', async () => {
     const comments = await logger.spin(`Fetching comments on PR #${inputs['pr-number']}`, () =>
       octokit.paginate(octokit.rest.issues.listComments, {
         owner,
@@ -132,7 +131,7 @@ export async function runFormatReportAction({ git, utils, logger, style, octoKit
     }
   });
 
-  setOutputs({ 'comment-updated': true });
+  await step('Publish report outputs', () => setOutputs({ 'comment-updated': true }));
   logger.success(`PR #${inputs['pr-number']} format report synchronized`);
   logger.divider('', '═');
 }
