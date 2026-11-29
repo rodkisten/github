@@ -29,11 +29,17 @@ export async function runAction(
   const started = performance.now();
   logger.info(`Starting ${name}`);
   try {
-    await logger.step(
-      name,
-      () => fn({ core, logger, utils, cmd, style, summary, git, octoKit, step: logger.step.bind(logger) }),
-      { group: false, isSuccess: () => !process.exitCode }
-    );
+    await fn({
+      core,
+      logger,
+      utils,
+      cmd,
+      style,
+      summary,
+      git,
+      octoKit,
+      step: logger.step.bind(logger),
+    });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error(message, name);
