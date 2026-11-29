@@ -1,11 +1,11 @@
 import { resolve } from 'node:path';
 import { runAction } from '../utils/action.js';
-import { execute, type CommandResult } from './runner.js';
+import type { CommandResult } from '../utils/cmd.js';
 import { getTasks } from './tasks.js';
 
-runAction('TypeScript Node CI', async ({ utils, logger, style, summary }) => {
+runAction('TypeScript Node CI', async ({ step, cmd, utils, logger, style, summary }) => {
   const { getInputs } = utils;
-  const inputs = getInputs({
+  const inputs = await step('Load CI inputs', () => getInputs({
     'working-directory': { default: '.' },
     scope: { default: '' },
     'test-command': { default: 'npm test' },
@@ -14,7 +14,7 @@ runAction('TypeScript Node CI', async ({ utils, logger, style, summary }) => {
     'run-tests': { type: 'boolean', default: true },
     'run-build': { type: 'boolean', default: true },
     'run-lint': { type: 'boolean', default: false },
-  });
+  }));
 
   const cwd = resolve(inputs['working-directory']);
   const scope = inputs.scope;
@@ -37,7 +37,7 @@ runAction('TypeScript Node CI', async ({ utils, logger, style, summary }) => {
   for (const task of tasks) {
     if (!task.enabled) {
       skipped.push(task.name);
-      logger.debug(`Skipping disabled task: ${task.name}`);
+      logger.info(`Skipping disabled task: ${task.name}`);
       continue;
     }
 
@@ -47,10 +47,16 @@ runAction('TypeScript Node CI', async ({ utils, logger, style, summary }) => {
     }
 
     try {
-      await logger.step(`${task.name.toUpperCase()}: ${task.command}`, async () => {
+      await step(`${task.name.toUpperCase()}: ${task.command}`, async () => {
         logger.item('Working directory', cwd);
         if (scope) logger.item('Filter scope', scope);
-        const execRes = await execute(task.command, cwd, undefined, commandEnv);
+        const { exitCode, durationMs } = await cmd(task.command, {
+          cwd,
+          env: commandEnv,
+          stdio: 'inherit',
+          rejectOnNonZero: false,
+        });
+        const execRes = { exitCode, durationMs };
         logger.item('Exit code', execRes.exitCode);
         logger.item('Duration', `${execRes.durationMs}ms`, true);
         results.push({ name: task.name, ...execRes });
@@ -64,7 +70,7 @@ runAction('TypeScript Node CI', async ({ utils, logger, style, summary }) => {
     }
   }
 
-  await summary.publish('🟦 Shared Node CI', [
+  await step('Publish CI summary', () => summary.publish('🟦 Shared Node CI', [
     {
       table: results.map((r) => ({
         Task: r.name,
@@ -75,7 +81,7 @@ runAction('TypeScript Node CI', async ({ utils, logger, style, summary }) => {
     {
       text: `Skipped: ${skipped.join(', ') || 'none'}\n\nStatus: **${failure ? 'failed' : 'passed'}**`,
     },
-  ]);
+  ]));
 
   if (failure) {
     throw failure;
