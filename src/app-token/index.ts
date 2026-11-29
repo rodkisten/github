@@ -1,13 +1,10 @@
-import * as core from '@actions/core';
 import { createAppAuth } from '@octokit/auth-app';
 import { request } from '@octokit/request';
-import { runAction } from '../utils/action.js';
-import { getInputs, setOutputs } from '../utils/inputs.js';
-import { logger, style } from '../utils/logger.js';
+import { runAction, type ActionContext } from '../utils/action.js';
 
 type PermissionLevel = 'read' | 'write' | 'admin';
 
-async function resolveInstallationId(appJwt: string, owner: string): Promise<number> {
+async function resolveInstallationId(appJwt: string, owner: string, logger: ActionContext['logger']): Promise<number> {
   return logger.spin(`Resolving GitHub App installation for "${owner}"`, async () => {
     try {
       const { data } = await request('GET /users/{username}/installation', {
@@ -25,7 +22,8 @@ async function resolveInstallationId(appJwt: string, owner: string): Promise<num
   });
 }
 
-async function runMain(): Promise<void> {
+async function runMain({ core, logger, style, step, utils }: ActionContext): Promise<void> {
+  const { getInputs, setOutputs } = utils;
   logger.banner('GitHub App Token', 'Mint scoped installation token');
 
   const {
@@ -34,7 +32,7 @@ async function runMain(): Promise<void> {
     owner,
     repositories,
     permissions,
-  } = await logger.step('Load App configuration', () => {
+  } = await step('Load App configuration', () => {
     const parsed = getInputs({
       'app-id': { required: true },
       'private-key': { required: true, secret: true },
@@ -87,7 +85,7 @@ async function runMain(): Promise<void> {
     };
   });
 
-  const { token, appSlug } = await logger.step('Mint installation token', async () => {
+  const { token, appSlug } = await step('Mint installation token', async () => {
     const auth = createAppAuth({
       appId,
       privateKey,
@@ -96,6 +94,8 @@ async function runMain(): Promise<void> {
     const appAuth = await logger.spin('Authenticating as GitHub App (JWT)', () =>
       auth({ type: 'app' })
     );
+
+    core.setSecret(appAuth.token);
 
     const appInfo = await logger.spin('Fetching GitHub App metadata', () =>
       request('GET /app', {
@@ -108,7 +108,7 @@ async function runMain(): Promise<void> {
     const appSlug = appInfo.data?.slug;
     if (!appSlug) throw new Error('GitHub App metadata did not include a slug');
 
-    const installationId = await resolveInstallationId(appAuth.token, owner);
+    const installationId = await resolveInstallationId(appAuth.token, owner, logger);
     logger.item('Installation ID', installationId);
     logger.item('App Slug', appSlug);
 
@@ -121,20 +121,23 @@ async function runMain(): Promise<void> {
       })
     );
 
-    return { token: installationAuth.token, appSlug: appSlug };
+    core.setSecret(installationAuth.token);
+    return { token: installationAuth.token, appSlug };
   });
 
   logger.divider('Outputs & State');
 
-  core.setSecret(token);
-  core.saveState('token', token);
-  setOutputs({ token, 'app-slug': appSlug });
+  await step('Publish outputs and save cleanup state', () => {
+    core.setSecret(token);
+    core.saveState('token', token);
+    setOutputs({ token, 'app-slug': appSlug });
+  });
 
   logger.success(`Installation token minted for ${style.bold(owner)} (${appSlug}[bot])`);
   logger.divider('', '═');
 }
 
-async function runPost(): Promise<void> {
+async function runPost({ core, logger, step }: ActionContext): Promise<void> {
   const token = core.getState('token');
   if (!token) {
     logger.debug('No installation token found in state to revoke.');
@@ -143,7 +146,7 @@ async function runPost(): Promise<void> {
 
   logger.banner('GitHub App Token · Cleanup', 'Revoking installation token');
 
-  await logger.step('Revoke installation token', async () => {
+  await step('Revoke installation token', async () => {
     try {
       await logger.spin('Calling DELETE /installation/token', () =>
         request('DELETE /installation/token', {
@@ -162,13 +165,14 @@ async function runPost(): Promise<void> {
   logger.divider('', '═');
 }
 
-runAction('GitHub App Token', async ({ core }) => {
+runAction('GitHub App Token', async (ctx) => {
+  const { core } = ctx;
   const isPost = Boolean(core.getState('isPost'));
 
   if (!isPost) {
     core.saveState('isPost', 'true');
-    await runMain();
+    await runMain(ctx);
   } else {
-    await runPost();
+    await runPost(ctx);
   }
 });
