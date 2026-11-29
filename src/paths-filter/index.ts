@@ -151,13 +151,13 @@ async function collectChangedFiles(
   throw new Error(`Unsupported event ${eventName}; use a dedicated dispatch policy`);
 }
 
-runAction('Central Paths Filter', async ({ utils, logger, style, summary, octoKit: github }) => {
+runAction('Central Paths Filter', async ({ step, utils, logger, style, summary, octoKit: github }) => {
   const { setOutputs } = utils;
   const { owner, repo } = github.context.repo;
 
   logger.banner('Central Paths Filter', `${owner}/${repo} · ${github.context.eventName}`);
 
-  const inputs = await logger.step('Load inputs & configuration', () => {
+  const inputs = await step('Load inputs & configuration', () => {
     const parsed = parseActionInputs(repo);
     logger.item('Config repository', `${parsed.configOwner}/${parsed.configRepo}`);
     logger.item('Config path', `${parsed.configPath}@${parsed.configRef}`);
@@ -167,21 +167,21 @@ runAction('Central Paths Filter', async ({ utils, logger, style, summary, octoKi
 
   const octokit = github.getOctokit(inputs.token);
 
-  const filters = await logger.step('Resolve repository filter rules', async () => {
+  const filters = await step('Resolve repository filter rules', async () => {
     const source = await fetchCentralConfig(octokit, inputs);
     const selected = selectFilters(source, inputs.repositoryKey);
     logger.item('Available filters', Object.keys(selected).join(', '), true);
     return selected;
   });
 
-  const { files, fullRun } = await logger.step('Collect changed files', async () => {
+  const { files, fullRun } = await step('Collect changed files', async () => {
     const collected = await collectChangedFiles(octokit, owner, repo, inputs.base);
     logger.item('Changed files count', collected.files.length);
     logger.item('Full run fallback', collected.fullRun, true);
     return collected;
   });
 
-  const { changes, matrix } = await logger.step('Evaluate path matches & build matrix', () => {
+  const { changes, matrix } = await step('Evaluate path matches & build matrix', () => {
     const matched = resolveMatchedFilters(files, filters, fullRun);
     const resolvedMatrix = buildFilterMatrix(matched, filters, inputs.matrixDefaults);
     logger.item('Matched filters', matched.length > 0 ? matched.join(', ') : 'none', true);
@@ -190,7 +190,8 @@ runAction('Central Paths Filter', async ({ utils, logger, style, summary, octoKi
 
   logger.divider('Outputs & Summary');
 
-  setOutputs({
+  await step('Publish outputs and summary', async () => {
+    setOutputs({
     changes,
     any: changes.length > 0,
     files,
@@ -208,6 +209,7 @@ runAction('Central Paths Filter', async ({ utils, logger, style, summary, octoKi
       },
     },
   ]);
+  });
 
   logger.success(
     `Evaluated ${Object.keys(filters).length} filters → ${style.bold(`${changes.length} matched`)}`
