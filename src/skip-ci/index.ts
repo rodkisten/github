@@ -1,12 +1,12 @@
 import { runAction } from '../utils/action.js';
 import { evaluateSkipCi } from './rules.js';
 
-runAction('Skip CI Decision', async ({ utils, logger, style, summary, octoKit: github }) => {
+runAction('Skip CI Decision', async ({ step, utils, logger, style, summary, octoKit: github }) => {
   const { getInputs, setOutputs } = utils;
   const { owner, repo } = github.context.repo;
   logger.banner('Skip CI Decision', `${owner}/${repo}`);
 
-  const inputs = await logger.step('Evaluate skip rules', () => {
+  const inputs = await step('Evaluate skip rules', () => {
     const parsed = getInputs({
       'commit-message': { required: true },
       actor: { default: github.context.actor || '' },
@@ -26,19 +26,21 @@ runAction('Skip CI Decision', async ({ utils, logger, style, summary, octoKit: g
     return decision;
   });
 
-  setOutputs({
-    skip: inputs.skip,
-    reason: inputs.reason,
-  });
+  await step('Publish outputs and summary', async () => {
+    setOutputs({
+      skip: inputs.skip,
+      reason: inputs.reason,
+    });
 
-  await summary.publish('⏭️ Skip CI Decision', [
-    {
-      kv: {
-        Skip: inputs.skip ? '✅ Yes' : '▶️ No',
-        Reason: inputs.reason,
+    await summary.publish('⏭️ Skip CI Decision', [
+      {
+        kv: {
+          Skip: inputs.skip ? '✅ Yes' : '▶️ No',
+          Reason: inputs.reason,
+        },
       },
-    },
-  ]);
+    ]);
+  });
 
   logger.success(
     inputs.skip
