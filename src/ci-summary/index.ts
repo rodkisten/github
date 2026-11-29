@@ -5,24 +5,24 @@ function sanitizeCell(value: string): string {
   return value.replaceAll('|', '\\|').replaceAll('\n', ' ');
 }
 
-runAction('CI Report', async ({ utils, logger, style, summary }) => {
+runAction('CI Report', async ({ step, utils, logger, style, summary }) => {
   const { getInputs } = utils;
   if (!process.env.GITHUB_STEP_SUMMARY) {
     throw new Error('GITHUB_STEP_SUMMARY is not set');
   }
 
-  const inputs = getInputs({
+  const inputs = await step('Load report inputs', () => getInputs({
     title: { default: 'CI report' },
     status: { required: true },
     details: { default: '' },
-  });
+  }));
 
   const repository = process.env.GITHUB_REPOSITORY || 'unknown';
   const workflow = process.env.GITHUB_WORKFLOW || 'unknown';
 
   logger.banner(inputs.title, `${repository} · ${workflow}`);
 
-  await logger.step('Write CI Job Summary', async () => {
+  await step('Write CI Job Summary', async () => {
     logger.item('Repository', repository);
     logger.item('Workflow', workflow);
     logger.item('Status', style.bold(inputs.status));
