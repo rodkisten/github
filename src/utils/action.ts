@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import { logger, style } from './logger.js';
+import { formatDuration, logger, style } from './logger.js';
 import * as utils from './inputs.js';
 import { summary } from './summary.js';
 import { cmd } from './cmd.js';
@@ -7,6 +7,7 @@ import * as git from './git.js';
 import * as octoKit from '@actions/github';
 
 export interface ActionContext {
+  step: typeof logger.step;
   core: typeof core;
   logger: typeof logger;
   utils: typeof utils;
@@ -25,11 +26,21 @@ export async function runAction(
   name: string,
   fn: (ctx: ActionContext) => Promise<void>
 ): Promise<void> {
+  const started = performance.now();
+  logger.info(`Starting ${name}`);
   try {
-    await fn({ core, logger, utils, cmd, style, summary, git, octoKit });
+    await logger.step(
+      name,
+      () => fn({ core, logger, utils, cmd, style, summary, git, octoKit, step: logger.step.bind(logger) }),
+      { group: false, isSuccess: () => !process.exitCode }
+    );
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error(message, name);
     core.setFailed(message);
+  } finally {
+    logger.item('Action', name);
+    logger.item('Duration', formatDuration(performance.now() - started));
+    logger.item('Status', process.exitCode ? 'failed' : 'passed', true);
   }
 }
