@@ -15,7 +15,7 @@ function label(value) {
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) return ['.git', 'node_modules'].includes(entry.name) ? [] : walk(file);
+    if (entry.isDirectory()) return ['.git', 'node_modules', 'dist'].includes(entry.name) ? [] : walk(file);
     return /(?:^|\/)action\.ya?ml$/.test(file) || /\/\.github\/workflows\/[^/]+\.ya?ml$/.test(file) ? [file] : [];
   });
 }
@@ -46,11 +46,13 @@ for (const file of walk(root)) {
     if (isMap(doc.contents)) rename(doc.contents, path.basename(path.dirname(file)));
     steps(doc.getIn(['runs', 'steps']));
   }
+  if (original.startsWith('# Generated public action. DO NOT EDIT.')) continue;
   if (!dirty) continue;
   changed++;
   console.log(path.relative(root, file));
   if (mode === '--write') fs.writeFileSync(file, doc.toString({ lineWidth: 0 }));
 }
-console.log('━━━ 🧭 Action style ━━━');
+const title = '🧭 Action style';
+console.log('━━━ ' + title + ' ' + '━'.repeat(Math.max(1, catalog.bannerWidth - title.length - 5)));
 console.log(changed + ' files ' + (mode === '--write' ? 'updated' : 'to update'));
 if (mode === '--check' && changed) process.exitCode = 1;

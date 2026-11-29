@@ -10,7 +10,9 @@
     "prebuild": "node scripts/check-source-layout.mjs",
     "docs:actions": "node scripts/generate-action-docs.mjs",
     "actions:generate": "node scripts/generate-public-actions.mjs",
-    "actions:check": "node scripts/generate-public-actions.mjs --check"
+    "actions:check": "node scripts/generate-public-actions.mjs --check",
+    "actions:style": "node scripts/style-actions.mjs --write && npm run actions:generate",
+    "actions:style:check": "node scripts/style-actions.mjs --check"
   },
   "dependencies": {
     "@actions/core": "^3.0.1",

@@ -1,0 +1,45 @@
+name: 🪄 Action style
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [check, apply]
+        default: check
+permissions:
+  contents: write
+concurrency:
+  group: action-style-main
+  cancel-in-progress: false
+jobs:
+  style:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🛸 · Checkout
+        uses: actions/checkout@v4
+      - name: 🪄 · Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 🐿️ · Install dependencies
+        run: npm ci
+      - name: 🎨 · Apply style
+        run: npm run actions:style
+      - name: 🕵️ · Validate style
+        run: |
+          npm run actions:style:check
+          npm run actions:check
+          npm run typecheck
+          npm test
+      - name: 🏭 · Build artifacts
+        run: npm run build
+      - name: 🖋️ · Commit changes
+        if: inputs.mode == 'apply'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- '*.yml' '*.yaml'
+          git diff --cached --quiet && exit 0
+          git commit -m 'style(actions): apply emoji catalog [deploy]'
+          git push origin HEAD:main
