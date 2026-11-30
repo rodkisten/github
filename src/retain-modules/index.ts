@@ -109,7 +109,23 @@ runAction('Retain federated modules', async ({ utils, logger }) => {
       await readFile(join(source, 'mf-manifest.json'));
       const target = join(dest, 'modules', input.module, sha);
       await mkdir(join(dest, 'modules', input.module), { recursive: true });
-      await cp(source, target, { recursive: true, force: false, errorOnExist: true });
+      // Reuse an immutable version only when its entire tree matches the archive.
+      const existing = await lstat(target).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined;
+        throw error;
+      });
+      async function compareTrees(left: string, right: string): Promise<void> {
+        const a = await lstat(left);
+        const b = await lstat(right);
+        if (b.isSymbolicLink() || a.isDirectory() !== b.isDirectory() || a.isFile() !== b.isFile()) throw new Error('Existing module type mismatch');
+        if (a.isDirectory()) {
+          const names = (await readdir(left)).sort();
+          if (JSON.stringify(names) !== JSON.stringify((await readdir(right)).sort())) throw new Error('Existing module entries mismatch');
+          for (const name of names) await compareTrees(join(left, name), join(right, name));
+        } else if (!a.isFile() || a.size !== b.size || !(await readFile(left)).equals(await readFile(right))) throw new Error('Existing module content mismatch');
+      }
+      if (existing) await compareTrees(source, target);
+      else await cp(source, target, { recursive: true, force: false, errorOnExist: true });
       retained.push(sha);
       logger.info(`Retained ${input.module} · ${sha.slice(0, 8)} · ${input.lane}`);
     } finally {
