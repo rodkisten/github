@@ -1,45 +1,104 @@
-name: 🪄 Action style
+name: 🪄 Action Style
+
 on:
   workflow_dispatch:
     inputs:
+      scope:
+        description: "Format Git diff or explicitly style all actions"
+        type: choice
+        options: [diff, global]
+        default: diff
       mode:
+        description: "Check or apply changes"
         type: choice
         options: [check, apply]
         default: check
+
 permissions:
-  contents: write
+  contents: read
+  pull-requests: write
+  issues: write
+
 concurrency:
   group: action-style-main
   cancel-in-progress: false
+
 jobs:
-  style:
-    if: github.ref == 'refs/heads/main'
+  diff:
+    if: github.ref == 'refs/heads/main' && inputs.scope != 'global'
+    uses: rodkisten/github/.github/workflows/format.yml@main
+    with:
+      scope: diff
+      mode: ${{ inputs.mode == 'apply' && 'fix' || 'check' }}
+    secrets: inherit
+
+  global:
+    if: github.ref == 'refs/heads/main' && inputs.scope == 'global'
     runs-on: ubuntu-latest
     steps:
-      - name: 🛸 · Checkout
-        uses: actions/checkout@v4
-      - name: 🪄 · Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: 🐿️ · Install dependencies
-        run: npm ci
-      - name: 🎨 · Apply style
-        run: npm run actions:style
-      - name: 🕵️ · Validate style
-        run: |
-          npm run actions:style:check
-          npm run actions:check
-          npm run typecheck
-          npm test
-      - name: 🏭 · Build artifacts
-        run: npm run build
-      - name: 🖋️ · Commit changes
+      - name: 🤖 Authenticate Orbot for publication
+        id: app
         if: inputs.mode == 'apply'
+        uses: rodkisten/github/app-token@main
+        with:
+          app-id: ${{ secrets.BOT_APP_ID || vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
+      - name: 📥 Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 📦 Bootstrap using Rod Execute
+        uses: rodkisten/github/execute@main
+        with:
+          package-manager: npm
+          install: auto
+          script: ':'
+
+      - name: 🪄 Apply special action style catalog
+        uses: rodkisten/github/console-run@main
+        with:
+          command: npm run actions:style
+
+      - name: 🕵️ Validate style, actions and tests
+        uses: rodkisten/github/console-run@main
+        with:
+          command: npm run actions:style:check && npm run actions:check && npm run typecheck && npm test
+
+      - name: 🏗️ Build generated actions
+        uses: rodkisten/github/console-run@main
+        with:
+          command: npm run build
+
+      - name: 📦 Collect tracked changes for Orbot
+        if: inputs.mode == 'apply'
+        id: payload
+        shell: bash
         run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -u -- .
-          git diff --cached --quiet && exit 0
-          git commit -m 'style(actions): apply emoji catalog [deploy]'
-          git push origin HEAD:main
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+          const paths = execFileSync('git', ['diff', '--name-only', '-z', 'HEAD'], { encoding: 'utf8' })
+            .split('\0').filter(Boolean);
+          const changes = paths.map(path => ({path, content: readFileSync(path, 'utf8')}));
+          writeFileSync(process.env.RUNNER_TEMP + '/rod-action-style-commit.json', JSON.stringify(changes));
+          appendFileSync(process.env.GITHUB_OUTPUT, 'changed=' + String(changes.length > 0) + '\n');
+          NODE
+
+      - name: 📝 Commit global action style with Orbot
+        if: inputs.mode == 'apply' && steps.payload.outputs.changed == 'true'
+        uses: rodkisten/github/commit@main
+        with:
+          token: ${{ steps.app.outputs.token }}
+          branch: main
+          message: |
+            style(actions): apply requested global emoji catalog [deploy]
+
+            Co-authored-by: Rodolfo da Costa Clemente <rodolfocostaclemente@gmail.com>
+          files-path: ${{ runner.temp }}/rod-action-style-commit.json
+          author-name: ${{ steps.app.outputs.app-slug }}[bot]
+          author-email: ${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com
