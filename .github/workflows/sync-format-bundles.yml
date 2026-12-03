@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/format/**'
       - 'src/console/**'
+      - '.github/workflows/sync-format-bundles.yml'
   workflow_dispatch:
 permissions:
   contents: read
