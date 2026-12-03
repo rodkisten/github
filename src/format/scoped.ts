@@ -49,7 +49,20 @@ function formatterHunks(before: string, after: string): Hunk[] {
 
 export function selectAllowedFormatting(before: string, after: string, ranges: readonly LineRange[]) {
   if (before === after) return { content: before, applied: 0, ignored: 0 };
-  const all = formatterHunks(before, after);
+  // A zero-context Git hunk can still contain multiple adjacent one-line edits.
+  // Split only 1:1 substitutions; never split structural multiline rewrites.
+  const originalLines = before.split('\n');
+  const formattedLines = after.split('\n');
+  const all = formatterHunks(before, after).flatMap((h): Hunk[] => {
+    if (h.oldCount !== h.newCount || h.oldCount < 2) return [h];
+    return Array.from({ length: h.oldCount }, (_, index): Hunk => ({
+      oldStart: h.oldStart + index,
+      oldCount: 1,
+      newStart: h.newStart + index,
+      newCount: 1,
+    })).filter((part) =>
+      originalLines[part.oldStart - 1] !== formattedLines[part.newStart - 1]);
+  });
   const accepted = all.filter((h) => ranges.some(([start, end]) =>
     h.oldCount === 0
       ? (h.oldStart >= start && h.oldStart <= end) ||
@@ -58,8 +71,6 @@ export function selectAllowedFormatting(before: string, after: string, ranges: r
   const ignored = all.length - accepted.length;
   if (accepted.length === 0) return { content: before, applied: 0, ignored };
   if (ignored === 0) return { content: after, applied: accepted.length, ignored: 0 };
-  const originalLines = before.split('\n');
-  const formattedLines = after.split('\n');
   for (const h of accepted.reverse()) {
     originalLines.splice(h.oldCount === 0 ? h.oldStart : h.oldStart - 1, h.oldCount,
       ...formattedLines.slice(h.newStart - 1, h.newStart - 1 + h.newCount));
