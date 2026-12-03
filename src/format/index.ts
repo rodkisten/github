@@ -133,7 +133,7 @@ export async function formatFiles(
             : ['-l', ...selected]
           : language === 'rust'
             ? mode === 'fix'
-              ? ['--emit', 'files', ...selected]
+              ? ['--emit', 'files', '--config', 'skip_children=true', ...selected]
               : ['--check', ...selected]
             : language === 'python'
               ? mode === 'fix'
@@ -158,7 +158,7 @@ export async function formatFiles(
 
 
 export async function formatScopedFiles(files: string[], mode: Mode, lint: boolean, scope: Scope, base: string) {
-  const regular = files.filter((path) => existsSync(path) && lstatSync(path).isFile());
+  const regular = files.filter((path) => existsSync(path) && lstatSync(path).isFile() && classify(path));
   const before = new Map(regular.map((path) => [path, readFileSync(path, 'utf8')]));
   if (scope === 'all') {
     const results = await formatFiles(regular, mode, lint);
