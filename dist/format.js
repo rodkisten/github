@@ -1,1 +1,2 @@
-export{t as classify,n as formatFiles,r as formatScopedFiles,i as listFiles,a as runFormatAction}from"./format-BW_JYU1w.js";
+import{t as e}from"./action-CzZ7xha8.js";import{r as t}from"./format-B332QEzq.js";e(`Rod Universal Format`,t);export{};
+//# sourceMappingURL=format.js.map

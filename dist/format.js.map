@@ -1,0 +1,1 @@
+{"version":3,"file":"format.js","names":["runAction","runFormatAction"],"sources":["../src/format/entry.ts"],"sourcesContent":["import { runAction } from '../utils/action.js';\nimport { runFormatAction } from './index.js';\n\nrunAction('Rod Universal Format', runFormatAction);\n"],"mappings":"A,kFAGAA,EAAU,uBAAwBC,CAAe,E"}
