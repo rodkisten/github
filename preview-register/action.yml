@@ -1,0 +1,42 @@
+name: Register Orb preview
+description: Publish Sandbox preview lifecycle to the Orb registry
+inputs:
+  status:
+    description: building, ready, failed or removed
+    required: true
+  token:
+    description: Orb preview registry bearer token
+    required: true
+  access-client-id:
+    description: Cloudflare Access service token ID
+    required: true
+  access-client-secret:
+    description: Cloudflare Access service token secret
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        STATUS: ${{ inputs.status }}
+        TOKEN: ${{ inputs.token }}
+        ACCESS_ID: ${{ inputs.access-client-id }}
+        ACCESS_SECRET: ${{ inputs.access-client-secret }}
+        PR: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+      run: |
+        set -euo pipefail
+        [[ "$GITHUB_REPOSITORY" == rodkisten/rodsandbox && "$HEAD_REPO" == "$GITHUB_REPOSITORY" ]]
+        [[ "$PR" =~ ^[1-9][0-9]{0,8}$ && "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+        case "$STATUS" in building|ready|failed|removed) ;; *) exit 1;; esac
+        [[ -n "$TOKEN" && -n "$ACCESS_ID" && -n "$ACCESS_SECRET" ]]
+        payload=$(jq -nc --arg sha "$HEAD_SHA" --arg runId "$GITHUB_RUN_ID" --arg status "$STATUS" '{sha:$sha,runId:$runId,status:$status}')
+        curl --fail-with-body --silent --show-error --max-time 30 \
+          --request PUT \
+          --header "Authorization: Bearer $TOKEN" \
+          --header "CF-Access-Client-Id: $ACCESS_ID" \
+          --header "CF-Access-Client-Secret: $ACCESS_SECRET" \
+          --header 'Content-Type: application/json' \
+          --data "$payload" \
+          "https://api.orb.migos.club/v1/previews/sandbox/$PR"
