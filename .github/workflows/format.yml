@@ -36,6 +36,8 @@ on:
         required: false
       BOT_PRIVATE_KEY:
         required: false
+      ORB_GITHUB_APP_PRIVATE_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -59,8 +61,8 @@ jobs:
           REQUESTED_MODE: ${{ inputs.mode }}
           PUBLISH: ${{ inputs.publish }}
           PR_FROM_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-          HAS_APP_ID: ${{ (secrets.BOT_APP_ID || vars.BOT_APP_ID) != '' }}
-          HAS_APP_KEY: ${{ secrets.BOT_PRIVATE_KEY != '' }}
+          HAS_APP_ID: ${{ (secrets.BOT_APP_ID || vars.BOT_APP_ID || vars.ORB_GITHUB_APP_ID) != '' }}
+          HAS_APP_KEY: ${{ (secrets.BOT_PRIVATE_KEY || secrets.ORB_GITHUB_APP_PRIVATE_KEY) != '' }}
         run: |
           if [[ "$REQUESTED_MODE" != fix ]]; then
             echo "mode=check" >> "$GITHUB_OUTPUT"
@@ -78,8 +80,8 @@ jobs:
         if: steps.policy.outputs.mode == 'fix' && inputs.publish != 'artifact'
         uses: rodkisten/github/app-token@main
         with:
-          app-id: ${{ secrets.BOT_APP_ID || vars.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          app-id: ${{ secrets.BOT_APP_ID || vars.BOT_APP_ID || vars.ORB_GITHUB_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY || secrets.ORB_GITHUB_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
