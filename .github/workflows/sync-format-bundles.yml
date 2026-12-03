@@ -1,0 +1,54 @@
+name: 🏭 Sync Formatter Bundles
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/format/**'
+      - 'src/console/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: format-bundles-main
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🤖 Authenticate Orbot
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+      - name: 📥 Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - name: 🟩 Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: 📦 Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: 🧪 Verify and bundle
+        run: |
+          npm run typecheck
+          npm test
+          npm run build
+          npm run actions:check
+      - name: 🖋️ Publish generated bundles
+        run: |
+          git config user.name '${{ steps.app.outputs.app-slug }}[bot]'
+          git config user.email '${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com'
+          git add -A -- dist/ format/action.yml console/action.yml
+          if git diff --cached --quiet; then
+            echo 'Generated bundles are current'
+            exit 0
+          fi
+          git commit -m 'build(format): synchronize diff-only bundles [deploy]' -m 'Co-authored-by: Rodolfo da Costa Clemente <rodolfocostaclemente@gmail.com>'
+          git push origin HEAD:main

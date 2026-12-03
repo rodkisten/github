@@ -18,8 +18,8 @@ inputs:
     description: off, check or fix
     default: 'off'
   format-scope:
-    description: changed or all
-    default: changed
+    description: diff edited lines or global whole files (changed/all aliases accepted)
+    default: diff
   format-base:
     description: Base ref for changed mode
     default: origin/main

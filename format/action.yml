@@ -9,8 +9,8 @@ inputs:
     description: check or fix
     default: check
   scope:
-    description: changed or all
-    default: changed
+    description: diff edited lines or global whole files (changed/all aliases accepted)
+    default: diff
   base:
     description: Git base ref for changed scope
     default: origin/main

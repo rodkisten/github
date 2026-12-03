@@ -4,8 +4,8 @@ on:
     inputs:
       scope:
         type: choice
-        options: [changed, all]
-        default: changed
+        options: [diff, global]
+        default: diff
       mode:
         type: choice
         options: [check, fix]
@@ -25,6 +25,7 @@ permissions:
   issues: write
 jobs:
   format:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,7 +55,7 @@ jobs:
         uses: ./src/format
         with:
           mode: ${{ inputs.mode || (github.event.pull_request.head.repo.full_name == github.repository && 'fix') || 'check' }}
-          scope: ${{ inputs.scope || 'changed' }}
+          scope: ${{ inputs.scope || 'diff' }}
           base: origin/main
           results-file: ${{ runner.temp }}/rod-format-results.json
           commit-files-path: ${{ runner.temp }}/rod-format-commit.json

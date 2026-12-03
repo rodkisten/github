@@ -1,9 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import * as core from '@actions/core';
 import * as github from '@actions/github';
-import { formatFiles, listFiles, type Mode, type Scope } from '../format/index.js';
+import { formatScopedFiles, listFiles, type Mode, type Scope } from '../format/index.js';
 import { runAction } from '../utils/action.js';
-import { gitSync } from '../utils/git.js';
 import { getInputs, setOutputs } from '../utils/inputs.js';
 import { logger, style } from '../utils/logger.js';
 import { summary } from '../utils/summary.js';
@@ -29,7 +28,7 @@ function parseConsoleInputs(): ConsoleInputs {
     defaults: { required: true },
     config: { default: '.github/rod-actions.yml' },
     'format-mode': { default: 'off' },
-    'format-scope': { default: 'changed' },
+    'format-scope': { default: 'diff' },
     'format-base': { default: 'origin/main' },
     'format-lint': { type: 'boolean', default: true },
     'commit-files-path': { default: '' },
@@ -43,7 +42,7 @@ function parseConsoleInputs(): ConsoleInputs {
     defaultsPath: parsed.defaults,
     overridePath: parsed.config,
     formatMode: parsed['format-mode'],
-    formatScope: parsed['format-scope'] === 'all' ? 'all' : 'changed',
+    formatScope: parsed['format-scope'] === 'all' || parsed['format-scope'] === 'global' ? 'all' : 'changed',
     formatBase: parsed['format-base'],
     formatLint: parsed['format-lint'],
     commitFilesPath: parsed['commit-files-path'],
@@ -87,13 +86,11 @@ async function runFormatStep(inputs: ConsoleInputs): Promise<void> {
     const targetFiles = listFiles(inputs.formatScope, inputs.formatBase);
     logger.item('Target files', targetFiles.length, true);
 
-    const results = await logger.spin(
+    const { results, changed } = await logger.spin(
       `Executing format/lint on ${targetFiles.length} file(s)`,
-      () => formatFiles(targetFiles, mode, inputs.formatLint)
+      () => formatScopedFiles(targetFiles, mode, inputs.formatLint, inputs.formatScope, inputs.formatBase)
     );
 
-    const changed =
-      mode === 'fix' ? gitSync(['diff', '--name-only']).split('\n').filter(Boolean) : [];
     const suggestedCommit = `style(format): normalize ${changed.length || targetFiles.length} files [skip ci]`;
 
     if (inputs.commitFilesPath) {

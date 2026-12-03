@@ -74,10 +74,10 @@ on:
         required: false
         default: check
       format-scope:
-        description: Format scope (changed, all)
+        description: Format scope (diff, global); changed/all aliases accepted
         type: string
         required: false
-        default: changed
+        default: diff
       format-base:
         description: Base ref for changed format scope
         type: string
@@ -219,7 +219,7 @@ jobs:
   format:
     name: 🎨 Universal Format & Lint
     needs: gate
-    if: needs.gate.outputs.skip != 'true' && inputs.format-mode != 'off'
+    if: needs.gate.outputs.skip != 'true' && inputs.format-mode != 'off' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     permissions:
       contents: read

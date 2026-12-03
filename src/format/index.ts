@@ -1,10 +1,11 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import { runAction, type ActionContext } from '../utils/action.js';
 import { listChangedFiles, listTrackedFiles } from '../utils/git.js';
 import { logger } from '../utils/logger.js';
 import { execute } from '../utils/cmd.js';
 import { shellDialect, shellTools } from './shell.js';
+import { changedLineRanges, selectAllowedFormatting } from './scoped.js';
 
 export type Mode = 'check' | 'fix';
 export type Scope = 'changed' | 'all';
@@ -155,12 +156,60 @@ export async function formatFiles(
   return results;
 }
 
+
+export async function formatScopedFiles(files: string[], mode: Mode, lint: boolean, scope: Scope, base: string) {
+  const regular = files.filter((path) => existsSync(path) && lstatSync(path).isFile());
+  const before = new Map(regular.map((path) => [path, readFileSync(path, 'utf8')]));
+  if (scope === 'all') {
+    const results = await formatFiles(regular, mode, lint);
+    const changed = mode === 'fix'
+      ? regular.filter((path) => before.get(path) !== readFileSync(path, 'utf8'))
+      : [];
+    return { results, changed };
+  }
+  const ranges = new Map(regular.map((path) => [path, changedLineRanges(base, path)]));
+  const selected = regular.filter((path) => ranges.get(path)!.length > 0);
+  let results: FormatResult[] = [];
+  const changed: string[] = [];
+  let applied = 0;
+  let ignored = 0;
+  try {
+    results = await formatFiles(selected, 'fix', lint);
+  } finally {
+    for (const path of selected) {
+      const original = before.get(path)!;
+      const formatted = readFileSync(path, 'utf8');
+      if (original === formatted) continue;
+      try {
+        const filtered = selectAllowedFormatting(original, formatted, ranges.get(path)!);
+        applied += filtered.applied;
+        ignored += filtered.ignored;
+        const content = mode === 'fix' ? filtered.content : original;
+        if (content !== formatted) writeFileSync(path, content, 'utf8');
+        if (mode === 'fix' && content !== original) changed.push(path);
+      } catch (error) {
+        writeFileSync(path, original, 'utf8');
+        throw error;
+      }
+    }
+  }
+  if (ignored) results.push({
+    language: 'git-diff', tool: 'diff-guard', files: selected.length,
+    status: 'skipped', detail: String(ignored) + ' out-of-scope formatter hunks discarded',
+  });
+  if (mode === 'check' && applied) results.push({
+    language: 'git-diff', tool: 'diff-guard', files: selected.length,
+    status: 'failed', detail: String(applied) + ' changed-line formatting hunks need fixing',
+  });
+  logger.item('Diff formatting guard', String(applied) + ' allowed, ' + String(ignored) + ' ignored');
+  return { results, changed };
+}
+
 export async function runFormatAction({ step, git, utils, logger, style, summary }: ActionContext): Promise<void> {
-  const { listWorkspaceChanges } = git;
   const { getInputs, setOutputs } = utils;
   const inputs = await step('Load formatter configuration', () => getInputs({
     mode: { default: 'check' },
-    scope: { default: 'changed' },
+    scope: { default: 'diff' },
     base: { default: 'origin/main' },
     lint: { type: 'boolean', default: true },
     'results-file': { default: '' },
@@ -168,7 +217,7 @@ export async function runFormatAction({ step, git, utils, logger, style, summary
   }));
 
   const mode: Mode = inputs.mode === 'fix' ? 'fix' : 'check';
-  const scope: Scope = inputs.scope === 'all' ? 'all' : 'changed';
+  const scope: Scope = inputs.scope === 'all' || inputs.scope === 'global' ? 'all' : 'changed';
   const base = inputs.base;
 
   logger.banner('Rod Universal Format', `${mode.toUpperCase()} · ${scope}`);
@@ -181,19 +230,17 @@ export async function runFormatAction({ step, git, utils, logger, style, summary
     return discovered;
   });
 
-  const before = new Map(files.map((path) => [path, readFileSync(path)]));
-  const results = await step(`Format & lint (${files.length} file(s))`, async () => {
+  const { results, changed } = await step(`Format & lint (${files.length} file(s))`, async () => {
     const res = await logger.spin(
       `Executing formatters & linters (${mode})`,
-      () => formatFiles(files, mode, inputs.lint)
+      () => formatScopedFiles(files, mode, inputs.lint, scope, base)
     );
-    for (const r of res) {
+    for (const r of res.results) {
       logger.item(`${r.tool} (${r.language})`, `${r.status} · ${r.files} file(s)`);
     }
     return res;
   });
 
-  const changed = mode === 'fix' ? listWorkspaceChanges().filter((path) => before.has(path) && existsSync(path) && !before.get(path)!.equals(readFileSync(path))) : [];
   const failed = results.filter((result) => result.status === 'failed');
   const skipped = results.filter((result) => result.status === 'skipped');
   const suggestedCommit = `style(format): normalize ${changed.length || files.length} files [skip ci]`;
