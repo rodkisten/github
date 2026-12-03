@@ -52,9 +52,30 @@ jobs:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
+      - name: 🧭 Resolve safe formatter mode
+        id: policy
+        shell: bash
+        env:
+          REQUESTED_MODE: ${{ inputs.mode }}
+          PUBLISH: ${{ inputs.publish }}
+          PR_FROM_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          HAS_APP_ID: ${{ (secrets.BOT_APP_ID || vars.BOT_APP_ID) != '' }}
+          HAS_APP_KEY: ${{ secrets.BOT_PRIVATE_KEY != '' }}
+        run: |
+          if [[ "$REQUESTED_MODE" != fix ]]; then
+            echo "mode=check" >> "$GITHUB_OUTPUT"
+          elif [[ "$PUBLISH" == artifact ]]; then
+            echo "mode=fix" >> "$GITHUB_OUTPUT"
+          elif [[ "$PR_FROM_FORK" == true || "$HAS_APP_ID" != true || "$HAS_APP_KEY" != true ]]; then
+            echo "::notice::Orbot credentials unavailable or fork PR: check-only, no bot fallback."
+            echo "mode=check" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=fix" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: 🤖 Authenticate Orbot
         id: app
-        if: inputs.mode == 'fix' && inputs.publish != 'artifact' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: steps.policy.outputs.mode == 'fix' && inputs.publish != 'artifact'
         uses: rodkisten/github/app-token@main
         with:
           app-id: ${{ secrets.BOT_APP_ID || vars.BOT_APP_ID }}
@@ -82,7 +103,7 @@ jobs:
         id: formatted
         uses: rodkisten/github/format@main
         with:
-          mode: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'check' || inputs.mode }}
+          mode: ${{ steps.policy.outputs.mode }}
           scope: ${{ github.event_name == 'workflow_dispatch' && inputs.scope || 'diff' }}
           base: ${{ inputs.base || github.event.pull_request.base.sha || 'HEAD^' }}
           lint: ${{ inputs.lint }}
@@ -91,7 +112,7 @@ jobs:
 
       - name: 📝 Commit formatting with Orbot
         id: commit
-        if: inputs.mode == 'fix' && inputs.publish != 'artifact' && steps.app.outcome == 'success' && steps.formatted.outputs.changed-files != '[]'
+        if: steps.policy.outputs.mode == 'fix' && inputs.publish != 'artifact' && steps.app.outcome == 'success' && steps.formatted.outputs.changed-files != '[]'
         uses: rodkisten/github/commit@main
         with:
           token: ${{ steps.app.outputs.token }}
