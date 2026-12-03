@@ -27,6 +27,14 @@ on:
         description: "Optional branch to format on workflow_dispatch"
         type: string
         default: ''
+      package-manager-version:
+        description: "Optional legacy package manager version for the Rod executor"
+        type: string
+        default: ''
+      install-args:
+        description: "Additional install flags, one argument per line"
+        type: string
+        default: ''
       lint:
         description: "Run available linters"
         type: boolean
@@ -98,6 +106,8 @@ jobs:
         with:
           package-manager: auto
           node-version: '24'
+          package-manager-version: ${{ inputs.package-manager-version }}
+          install-args: ${{ inputs.install-args }}
           install: auto
           script: ':'
 
