@@ -16,9 +16,13 @@ on:
         type: string
         default: ''
       publish:
-        description: "commit or pr (for scheduled/manual runs)"
+        description: "commit, pr or artifact"
         type: string
         default: commit
+      artifact-name:
+        description: "Name of the generated patch artifact"
+        type: string
+        default: rod-format-patch
       target-ref:
         description: "Optional branch to format on workflow_dispatch"
         type: string
@@ -87,7 +91,7 @@ jobs:
 
       - name: 📝 Commit formatting with Orbot
         id: commit
-        if: inputs.mode == 'fix' && steps.app.outcome == 'success' && steps.formatted.outputs.changed-files != '[]'
+        if: inputs.mode == 'fix' && inputs.publish != 'artifact' && steps.app.outcome == 'success' && steps.formatted.outputs.changed-files != '[]'
         uses: rodkisten/github/commit@main
         with:
           token: ${{ steps.app.outputs.token }}
@@ -100,6 +104,19 @@ jobs:
           files-path: ${{ runner.temp }}/rod-format-commit.json
           author-name: ${{ steps.app.outputs.app-slug }}[bot]
           author-email: ${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com
+
+      - name: 📦 Build formatting patch artifact
+        if: inputs.publish == 'artifact'
+        shell: bash
+        run: git diff --binary > "$RUNNER_TEMP/rod-format.patch"
+
+      - name: 📤 Upload formatting patch
+        if: inputs.publish == 'artifact'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ runner.temp }}/rod-format.patch
+          retention-days: 2
 
       - name: 🔀 Publish formatting PR with Orbot
         if: github.event_name != 'pull_request' && inputs.publish == 'pr' && steps.commit.outcome == 'success'
