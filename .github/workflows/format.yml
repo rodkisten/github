@@ -1,0 +1,102 @@
+name: 🎨 Rod Universal Format
+
+on:
+  workflow_call:
+    inputs:
+      scope:
+        description: "Formatting scope; global is honored only for manual dispatch"
+        type: string
+        default: diff
+      mode:
+        description: "check or fix"
+        type: string
+        default: fix
+      base:
+        description: "Optional Git base SHA/ref for diff comparison"
+        type: string
+        default: ''
+      lint:
+        description: "Run available linters"
+        type: boolean
+        default: false
+    secrets:
+      BOT_APP_ID:
+        required: false
+      BOT_PRIVATE_KEY:
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+concurrency:
+  group: rod-format-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    name: 🎨 Format (diff-first, Orbot commit)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🤖 Authenticate Orbot
+        id: app
+        if: inputs.mode == 'fix' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: rodkisten/github/app-token@main
+        with:
+          app-id: ${{ secrets.BOT_APP_ID || vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: 📥 Checkout target revision
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: 📦 Prepare repository with Rod Execute
+        uses: rodkisten/github/execute@main
+        with:
+          package-manager: auto
+          node-version: '24'
+          install: auto
+          script: ':'
+
+      - name: 🎨 Format only Git diff lines
+        id: formatted
+        uses: rodkisten/github/format@main
+        with:
+          mode: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'check' || inputs.mode }}
+          scope: ${{ github.event_name == 'workflow_dispatch' && inputs.scope || 'diff' }}
+          base: ${{ inputs.base || github.event.pull_request.base.sha || 'HEAD^' }}
+          lint: ${{ inputs.lint }}
+          results-file: ${{ runner.temp }}/rod-format-results.json
+          commit-files-path: ${{ runner.temp }}/rod-format-commit.json
+
+      - name: 📝 Commit formatting with Orbot
+        if: inputs.mode == 'fix' && steps.app.outcome == 'success' && steps.formatted.outputs.changed-files != '[]'
+        uses: rodkisten/github/commit@main
+        with:
+          token: ${{ steps.app.outputs.token }}
+          branch: ${{ github.head_ref || github.ref_name }}
+          message: |
+            ${{ steps.formatted.outputs.suggested-commit }}
+
+            Co-authored-by: Rodolfo da Costa Clemente <rodolfocostaclemente@gmail.com>
+          files-path: ${{ runner.temp }}/rod-format-commit.json
+          author-name: ${{ steps.app.outputs.app-slug }}[bot]
+          author-email: ${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com
+
+      - name: 📋 Update PR format report
+        if: always() && github.event_name == 'pull_request' && steps.formatted.outcome == 'success' && steps.app.outcome == 'success'
+        uses: rodkisten/github/format-report@main
+        with:
+          github-token: ${{ steps.app.outputs.token }}
+          pr-number: ${{ github.event.pull_request.number }}
+          results-file: ${{ runner.temp }}/rod-format-results.json
+          mode: ${{ inputs.mode }}
+          scope: diff
