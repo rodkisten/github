@@ -212,7 +212,7 @@ Runtime: `composite`
 | `defaults` | Yes |  | Path to the central rod-actions.yml (checkout rodkisten/github first) |
 | `config` | No | .github/rod-actions.yml | Optional repository override path |
 | `format-mode` | No | off | off, check or fix |
-| `format-scope` | No | changed | changed or all |
+| `format-scope` | No | diff | diff edited lines or global whole files (changed/all aliases accepted) |
 | `format-base` | No | origin/main | Base ref for changed mode |
 | `format-lint` | No | true | Run linters during format phase |
 | `commit-files-path` | No |  | Write JSON commit payload to this local path when format-mode is fix |
@@ -375,7 +375,7 @@ Runtime: `node24`
 | Input | Required | Default | Description |
 |---|---|---|---|
 | `mode` | No | check | check or fix |
-| `scope` | No | changed | changed or all |
+| `scope` | No | diff | diff edited lines or global whole files (changed/all aliases accepted) |
 | `base` | No | origin/main | Git base ref for changed scope |
 | `commit-files-path` | No |  | Write JSON commit payload to this local file instead of an Actions output |
 | `results-file` | No |  | Write JSON report to this local path |
