@@ -54,7 +54,7 @@ jobs:
     steps:
       - name: 🤖 Authenticate Orbot
         id: app
-        if: inputs.mode == 'fix' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: inputs.mode == 'fix' && inputs.publish != 'artifact' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: rodkisten/github/app-token@main
         with:
           app-id: ${{ secrets.BOT_APP_ID || vars.BOT_APP_ID }}
