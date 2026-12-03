@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';
-import { runAction, type ActionContext } from '../utils/action.js';
+import type { ActionContext } from '../utils/action.js';
 import { listChangedFiles, listTrackedFiles } from '../utils/git.js';
 import { logger } from '../utils/logger.js';
 import { execute } from '../utils/cmd.js';
@@ -298,4 +298,3 @@ export async function runFormatAction({ step, git, utils, logger, style, summary
   logger.divider('', '═');
 }
 
-runAction('Rod Universal Format', runFormatAction);

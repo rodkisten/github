@@ -17,6 +17,7 @@ const actionEntries = Object.fromEntries(
 export default defineConfig({
   entry: {
     ...actionEntries,
+    format: './src/format/entry.ts',
     'format-report': './src/format/report.ts',
     'console-run': './src/console/runner.ts',
     'execute-js': './src/execute/javascript.ts',
