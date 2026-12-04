@@ -44,11 +44,19 @@ runs:
         IDENTITY_ID: ${{ inputs.identity-id }}
         CLIENT_ID: ${{ inputs.client-id }}
         CLIENT_SECRET: ${{ inputs.client-secret }}
+        PROJECT_ID: ${{ inputs.project-id }}
       run: |
         set -euo pipefail
+        require() {
+          if [[ -z "${!1:-}" ]]; then
+            echo "::error::Missing Infisical authentication configuration: $1"
+            exit 1
+          fi
+        }
+        require PROJECT_ID
         case "$AUTH_METHOD" in
-          oidc) [[ -n "$IDENTITY_ID" && -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]] ;;
-          universal) [[ -n "$CLIENT_ID" && -n "$CLIENT_SECRET" ]] ;;
+          oidc) require IDENTITY_ID; require ACTIONS_ID_TOKEN_REQUEST_URL ;;
+          universal) require CLIENT_ID; require CLIENT_SECRET ;;
           *) echo "::error::Unsupported Infisical authentication method"; exit 1 ;;
         esac
     - name: 🔐 Load Infisical secrets
