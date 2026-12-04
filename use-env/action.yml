@@ -1,15 +1,21 @@
 name: 🔐 Use environment
 description: Load scoped environment secrets from Infisical
 inputs:
+  method:
+    description: Authentication method (oidc or universal)
+    default: universal
+  identity-id:
+    description: Infisical Machine Identity ID for OIDC
+    default: ''
   domain:
     description: Trusted Infisical HTTPS origin
     required: true
   client-id:
-    description: Machine identity client ID
-    required: true
+    description: Machine identity client ID for Universal Auth
+    default: ''
   client-secret:
-    description: Machine identity client secret
-    required: true
+    description: Machine identity client secret for Universal Auth
+    default: ''
   project-id:
     description: Infisical project ID
     required: true
@@ -31,10 +37,25 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: 🧪 Validate authentication configuration
+      shell: bash
+      env:
+        AUTH_METHOD: ${{ inputs.method }}
+        IDENTITY_ID: ${{ inputs.identity-id }}
+        CLIENT_ID: ${{ inputs.client-id }}
+        CLIENT_SECRET: ${{ inputs.client-secret }}
+      run: |
+        set -euo pipefail
+        case "$AUTH_METHOD" in
+          oidc) [[ -n "$IDENTITY_ID" && -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]] ;;
+          universal) [[ -n "$CLIENT_ID" && -n "$CLIENT_SECRET" ]] ;;
+          *) echo "::error::Unsupported Infisical authentication method"; exit 1 ;;
+        esac
     - name: 🔐 Load Infisical secrets
       uses: Infisical/secrets-action@v1.0.18
       with:
-        method: universal
+        method: ${{ inputs.method }}
+        identity-id: ${{ inputs.identity-id }}
         domain: ${{ inputs.domain }}
         client-id: ${{ inputs.client-id }}
         client-secret: ${{ inputs.client-secret }}
