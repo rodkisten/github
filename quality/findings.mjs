@@ -11,7 +11,7 @@ export function findings(report) {
   }
   for (const v of report.architecture?.summary?.violations ?? []) {
     const locations = [v.from,v.to].filter(Boolean).map(path=>({path:normalize(path)}));
-    result.push({id:id(['architecture',v.rule?.name,locations]),kind:'architecture',rule:v.rule?.name,severity:v.rule?.severity,locations});
+    result.push({id:id(['architecture',v.rule?.name,locations]),kind:'architecture',rule:v.rule?.name,severity:v.rule?.severity,locations,...(v.line ? {line:v.line} : {}),...(v.replacement ? {replacement:v.replacement} : {})});
   }
   return result;
 }
