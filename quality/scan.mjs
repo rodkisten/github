@@ -56,7 +56,20 @@ report.newFindings = compareBaseline(report.findings,baseline);
 const output = join(dir,'quality.json');
 writeFileSync(output, JSON.stringify(report,null,2));
 const summary = ['## Code quality', '', '| Check | Findings |','| --- | --- |', '| Duplicates | '+duplicates+' |','| Architecture | '+violations.length+' |','| Execution errors | '+report.errors.length+' |',''].join('\n');
-console.log(summary);
-if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summary+'\n');
+const cell = value => String(value ?? '').replaceAll('|','\\|').replace(/[\r\n]/g,' ');
+const details = ['### Findings by rule', '', '| Rule | Count |', '| --- | ---: |'];
+const counts = new Map();
+for (const f of report.findings) {
+  const rule=f.rule ?? f.kind;
+  counts.set(rule,(counts.get(rule)??0)+1);
+}
+for (const [rule,count] of [...counts].sort((a,b)=>b[1]-a[1])) details.push('| '+cell(rule)+' | '+count+' |');
+details.push('', '### Actionable findings', '', '| Rule | Locations | Recommendation |', '| --- | --- | --- |');
+for (const f of report.findings.slice(0,200)) details.push('| '+cell(f.rule??f.kind)+' | '+cell(f.locations.map(l=>l.path+(l.startLine?':'+l.startLine+'-'+l.endLine:f.line?':'+f.line:'')).join(' → '))+' | '+cell(f.replacement)+' |');
+if(report.findings.length>200)details.push('', 'Additional findings are available in the JSON artifact.');
+details.push('', 'New findings: '+report.newFindings.length, '');
+const detailText=details.join('\n');
+console.log(summary+'\n'+detailText);
+if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summary+'\n'+detailText+'\n');
 if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, 'report='+output+'\n');
 if (report.errors.length || (env.QUALITY_FAIL_ON_FINDINGS === 'true' && report.newFindings.some(f => f.severity === 'error'))) process.exitCode = 1;
