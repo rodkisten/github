@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findings, compareBaseline } from './findings.mjs';
+import { discoverWorkspaces, workspaceViolations } from './workspaces.mjs';
 
 const env = process.env;
 const mode = process.argv[2] ?? 'both';
@@ -35,6 +36,7 @@ if (mode !== 'duplicates') scan('architecture', () => {
   if (![0,1].includes(result.status)) throw new Error('dependency-cruiser failed: '+result.status);
   const data = JSON.parse(result.stdout);
   if (!Array.isArray(data.summary?.violations)) throw new Error('Invalid architecture report');
+  if (!env.QUALITY_ARCHITECTURE_CONFIG) data.summary.violations.push(...workspaceViolations(data.modules,discoverWorkspaces()));
   return data;
 });
 const duplicates = report.duplicates?.duplicates?.length ?? 0;

@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '24'
       - name: 🧪 Unit tests
-        run: node --test quality/findings.node-check.mjs
+        run: node --test quality/*.node-check.mjs
       - name: 🔍 Run real scanners
         uses: ./check-quality
         with:
