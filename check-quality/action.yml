@@ -1,0 +1,39 @@
+name: check-quality
+description: Analyze repository code quality
+inputs:
+  paths:
+    description: paths
+    default: '.'
+  fail-on-findings:
+    description: fail-on-findings
+    default: 'false'
+  duplicates-config:
+    description: duplicates-config
+    default: ''
+  architecture-config:
+    description: architecture-config
+    default: ''
+  jscpd-version:
+    description: jscpd-version
+    default: '4.0.5'
+  dependency-cruiser-version:
+    description: dependency-cruiser-version
+    default: '17.3.1'
+outputs:
+  report:
+    description: JSON report path
+    value: ${{ steps.scan.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      name: 🔍 Analyze code quality
+      shell: bash
+      env:
+        QUALITY_PATHS: ${{ inputs.paths }}
+        QUALITY_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+        QUALITY_DUPLICATES_CONFIG: ${{ inputs.duplicates-config }}
+        QUALITY_ARCHITECTURE_CONFIG: ${{ inputs.architecture-config }}
+        QUALITY_JSCPD_VERSION: ${{ inputs.jscpd-version }}
+        QUALITY_DEPENDENCY_CRUISER_VERSION: ${{ inputs.dependency-cruiser-version }}
+      run: node "$GITHUB_ACTION_PATH/../quality/scan.mjs" both

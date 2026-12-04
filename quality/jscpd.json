@@ -1,0 +1,18 @@
+{
+  "threshold": 100,
+  "minLines": 8,
+  "minTokens": 60,
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/fixtures/**",
+    "**/__snapshots__/**",
+    "**/*.lock",
+    "**/*lock.json",
+    "**/pnpm-lock.yaml",
+    "**/*.min.js",
+    "**/.git/**"
+  ]
+}
