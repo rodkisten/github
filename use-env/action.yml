@@ -1,0 +1,62 @@
+name: 🔐 Use environment
+description: Load scoped environment secrets from Infisical
+inputs:
+  domain:
+    description: Trusted Infisical HTTPS origin
+    required: true
+  client-id:
+    description: Machine identity client ID
+    required: true
+  client-secret:
+    description: Machine identity client secret
+    required: true
+  project-id:
+    description: Infisical project ID
+    required: true
+  environment:
+    description: Environment slug
+    required: true
+  secret-path:
+    description: Scoped secret folder
+    required: true
+  secret-name:
+    description: Optional single secret
+    default: ''
+  extra-headers:
+    description: Optional trusted proxy authentication headers
+    default: ''
+  required:
+    description: Space-separated required environment keys
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: 🔐 Load Infisical secrets
+      uses: Infisical/secrets-action@v1.0.18
+      with:
+        method: universal
+        domain: ${{ inputs.domain }}
+        client-id: ${{ inputs.client-id }}
+        client-secret: ${{ inputs.client-secret }}
+        project-id: ${{ inputs.project-id }}
+        env-slug: ${{ inputs.environment }}
+        secret-path: ${{ inputs.secret-path }}
+        secret-name: ${{ inputs.secret-name }}
+        extra-headers: ${{ inputs.extra-headers }}
+        include-imports: 'false'
+        recursive: 'false'
+        export-type: env
+    - name: 🧪 Validate required environment
+      shell: bash
+      env:
+        REQUIRED_KEYS: ${{ inputs.required }}
+      run: |
+        set -euo pipefail
+        read -r -a keys <<< "$REQUIRED_KEYS"
+        for key in "${keys[@]}"; do
+          [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || exit 1
+          if [[ -z "${!key:-}" ]]; then
+            echo "::error::Missing required environment variable: $key"
+            exit 1
+          fi
+        done

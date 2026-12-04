@@ -1,0 +1,3 @@
+# Use environment
+
+Wraps the official Infisical action. Supply a trusted HTTPS domain, machine identity, project ID, environment and scoped path. Optional `secret-name` fetches one key; `required` validates space-separated names without printing values. For Cloudflare Access, pass `CF-Access-Client-Id` and `CF-Access-Client-Secret` through `extra-headers` using GitHub secrets. Use protected environments and never expose production identities to untrusted PR code. Imports and recursive reads are disabled. Subsequent steps consume exported environment variables; remove step-level secret mappings that would overwrite them.
