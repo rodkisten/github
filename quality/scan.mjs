@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { findings, compareBaseline } from './findings.mjs';
 import { discoverWorkspaces, workspaceViolations } from './workspaces.mjs';
 import { scanWorkflows } from './workflow-policy.mjs';
+import { renderSummary } from './render-summary.mjs';
 
 const env = process.env;
 const mode = process.argv[2] ?? 'both';
@@ -70,6 +71,6 @@ if(report.findings.length>200)details.push('', 'Additional findings are availabl
 details.push('', 'New findings: '+report.newFindings.length, '');
 const detailText=details.join('\n');
 console.log(summary+'\n'+detailText);
-if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summary+'\n'+detailText+'\n');
+if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, renderSummary(report));
 if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, 'report='+output+'\n');
 if (report.errors.length || (env.QUALITY_FAIL_ON_FINDINGS === 'true' && report.newFindings.some(f => f.severity === 'error'))) process.exitCode = 1;
