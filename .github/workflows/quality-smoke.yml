@@ -1,0 +1,23 @@
+name: 🧬 Quality smoke tests
+on:
+  push:
+    paths: ['quality/**', 'check-*/action.yml', '.github/workflows/quality-smoke.yml']
+  pull_request:
+    paths: ['quality/**', 'check-*/action.yml', '.github/workflows/quality-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 🧪 Unit tests
+        run: node --test quality/findings.test.mjs
+      - name: 🔍 Run real scanners
+        uses: ./check-quality
+        with:
+          paths: quality

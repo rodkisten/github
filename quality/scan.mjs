@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync, appendFileSync, existsSync } 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findings, compareBaseline } from './findings.mjs';
 
 const env = process.env;
 const mode = process.argv[2] ?? 'both';
@@ -39,10 +40,20 @@ if (mode !== 'duplicates') scan('architecture', () => {
 const duplicates = report.duplicates?.duplicates?.length ?? 0;
 const violations = report.architecture?.summary?.violations ?? [];
 const errors = violations.filter(v => v.rule?.severity === 'error').length;
+report.findings = findings(report);
+let baseline = [];
+try {
+  if (env.QUALITY_BASELINE) {
+    const data = JSON.parse(readFileSync(resolve(env.QUALITY_BASELINE),'utf8'));
+    if (!Array.isArray(data.findings)) throw new Error('Baseline must contain findings array');
+    baseline = data.findings;
+  }
+} catch (error) { report.errors.push({tool:'baseline',message:String(error)}); }
+report.newFindings = compareBaseline(report.findings,baseline);
 const output = join(dir,'quality.json');
 writeFileSync(output, JSON.stringify(report,null,2));
 const summary = ['## Code quality', '', '| Check | Findings |','| --- | --- |', '| Duplicates | '+duplicates+' |','| Architecture | '+violations.length+' |','| Execution errors | '+report.errors.length+' |',''].join('\n');
 console.log(summary);
 if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summary+'\n');
 if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, 'report='+output+'\n');
-if (report.errors.length || (env.QUALITY_FAIL_ON_FINDINGS === 'true' && (duplicates || errors))) process.exitCode = 1;
+if (report.errors.length || (env.QUALITY_FAIL_ON_FINDINGS === 'true' && report.newFindings.some(f => f.severity === 'error'))) process.exitCode = 1;

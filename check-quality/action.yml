@@ -1,6 +1,9 @@
 name: check-quality
 description: Analyze repository code quality
 inputs:
+  baseline:
+    description: Previous quality JSON report
+    default: ''
   paths:
     description: paths
     default: '.'
@@ -30,6 +33,7 @@ runs:
       name: 🔍 Analyze code quality
       shell: bash
       env:
+        QUALITY_BASELINE: ${{ inputs.baseline }}
         QUALITY_PATHS: ${{ inputs.paths }}
         QUALITY_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
         QUALITY_DUPLICATES_CONFIG: ${{ inputs.duplicates-config }}
