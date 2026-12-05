@@ -1,44 +1,109 @@
 name: 🟩 Setup Node workspace
-description: Setup Node.js with npm cache and optional deterministic install
+description: Detect package manager, cache dependencies and optionally install deterministically
 inputs:
   node-version:
     description: Node.js version
-    required: false
     default: '24'
   working-directory:
     description: Project directory
-    required: false
     default: '.'
   install:
-    description: Run npm ci / npm install
-    required: false
+    description: Install workspace dependencies
     default: 'true'
   cache:
-    description: Enable npm dependency cache
-    required: false
+    description: Enable package manager cache
     default: 'true'
+  package-manager:
+    description: auto, npm, pnpm or yarn
+    default: auto
 outputs:
   node-version:
     description: Installed Node.js version
     value: ${{ steps.runtime.outputs.node-version }}
+  package-manager:
+    description: Selected package manager
+    value: ${{ steps.detect.outputs.manager }}
 runs:
   using: composite
   steps:
-    - name: 🟩 Cache & Node.js runtime
+    - name: 🔎 Detect package manager
+      id: detect
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        REQUESTED: ${{ inputs.package-manager }}
+      run: |
+        set -euo pipefail
+        declared="$(python3 -c 'import json, pathlib; p=pathlib.Path("package.json"); print(json.loads(p.read_text()).get("packageManager","") if p.exists() else "")')"
+        manager="$REQUESTED"
+        if [[ "$manager" == auto ]]; then
+          if [[ -n "$declared" ]]; then manager="${declared%%@*}"
+          elif [[ -f pnpm-lock.yaml ]]; then manager=pnpm
+          elif [[ -f yarn.lock ]]; then manager=yarn
+          else manager=npm
+          fi
+        fi
+        case "$manager" in
+          npm) lock=package-lock.json ;;
+          pnpm) lock=pnpm-lock.yaml ;;
+          yarn) lock=yarn.lock ;;
+          *) echo "::error::Unsupported package manager: $manager"; exit 1 ;;
+        esac
+        echo "manager=$manager" >> "$GITHUB_OUTPUT"
+        echo "lock=$lock" >> "$GITHUB_OUTPUT"
+        if [[ -f "$lock" ]]; then echo "locked=true" >> "$GITHUB_OUTPUT"; fi
+        if [[ "$declared" == "$manager@"* ]]; then
+          version="${declared#*@}"
+          echo "version=${version%%+*}" >> "$GITHUB_OUTPUT"
+        fi
+    - name: 🟩 Node.js runtime
       id: runtime
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
-        cache: ${{ inputs.cache == 'true' && 'npm' || '' }}
-        cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+    - name: 📦 Setup pnpm
+      if: steps.detect.outputs.manager == 'pnpm' && (inputs.install == 'true' || inputs.cache == 'true')
+      uses: pnpm/action-setup@v4
+      with:
+        version: ${{ steps.detect.outputs.version || '12' }}
+        package_json_file: ${{ inputs.working-directory }}/package.json
+        run_install: false
+    - name: 🧶 Setup Yarn
+      if: steps.detect.outputs.manager == 'yarn' && (inputs.install == 'true' || inputs.cache == 'true')
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        VERSION: ${{ steps.detect.outputs.version }}
+      run: |
+        set -euo pipefail
+        if ! command -v corepack >/dev/null; then npm install --global corepack; fi
+        corepack enable yarn
+        corepack prepare "yarn@${VERSION:-1.22.22}" --activate
+    - name: ♻️ Restore dependency cache
+      if: inputs.cache == 'true' && steps.detect.outputs.locked == 'true'
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: ${{ steps.detect.outputs.manager }}
+        cache-dependency-path: ${{ inputs.working-directory }}/${{ steps.detect.outputs.lock }}
     - name: 📦 Bootstrap Node workspace
       if: inputs.install == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        MANAGER: ${{ steps.detect.outputs.manager }}
+        LOCKED: ${{ steps.detect.outputs.locked }}
       run: |
         set -euo pipefail
-        if [[ -f package-lock.json ]]; then
-          npm ci
-        else
-          npm install --no-audit --no-fund
-        fi
+        case "$MANAGER" in
+          npm)
+            if [[ "$LOCKED" == true ]]; then npm ci --no-audit --no-fund
+            else npm install --no-audit --no-fund; fi ;;
+          pnpm)
+            if [[ "$LOCKED" == true ]]; then pnpm install --frozen-lockfile
+            else pnpm install; fi ;;
+          yarn)
+            if [[ "$LOCKED" != true ]]; then yarn install
+            elif [[ "$(yarn --version)" == 1.* ]]; then yarn install --frozen-lockfile
+            else yarn install --immutable; fi ;;
+        esac

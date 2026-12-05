@@ -24,7 +24,7 @@ Generated from public action manifests. Do not edit manually.
 - [retain-modules](#retain-modules): Restore previous immutable modules from artifacts in the same deployment lane
 - [run](#run): Execute a GitHub operation with optional automatic App authentication
 - [setup-node-runner](#setup-node-runner): Node 24 TypeScript runner for verifying Node runtime and installing dependencies
-- [setup-node](#setup-node): Setup Node.js with npm cache and optional deterministic install
+- [setup-node](#setup-node): Detect package manager, cache dependencies and optionally install deterministically
 - [setup-pnpm](#setup-pnpm): Configure pnpm and Node.js with optional cache and frozen installation
 - [setup-rodlog](#setup-rodlog): Install the published rodlog binary with SHA-256 verification
 - [skip-ci](#skip-ci): Decide whether expensive CI jobs should be skipped while leaving a successful gate
@@ -764,7 +764,7 @@ See [authentication and operation examples](ACTION_AUTH_REFERENCE.md) for creden
 
 ## setup-node
 
-Setup Node.js with npm cache and optional deterministic install
+Detect package manager, cache dependencies and optionally install deterministically
 
 Runtime: `composite`
 
@@ -774,14 +774,16 @@ Runtime: `composite`
 |---|---|---|---|
 | `node-version` | No | 24 | Node.js version |
 | `working-directory` | No | . | Project directory |
-| `install` | No | true | Run npm ci / npm install |
-| `cache` | No | true | Enable npm dependency cache |
+| `install` | No | true | Install workspace dependencies |
+| `cache` | No | true | Enable package manager cache |
+| `package-manager` | No | auto | auto, npm, pnpm or yarn |
 
 ### Outputs
 
 | Output | Description |
 |---|---|
 | `node-version` | Installed Node.js version |
+| `package-manager` | Selected package manager |
 
 ### Usage template
 
