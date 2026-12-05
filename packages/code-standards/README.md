@@ -43,6 +43,22 @@ using the same scanner configuration.
 The package does not require a checkout of the central
 repository at runtime.
 
+## Independent scanners and dependency graphs
+
+```sh
+rod-standards architecture
+rod-standards duplicates
+rod-standards cycles
+rod-standards graph --format json
+rod-standards graph --format mermaid
+rod-standards graph --format svg > graph.svg
+rod-standards graph --format html > graph.html
+```
+
+Graph exports use Dependency Cruiser and require no browser runtime or CDN.
+SVG and HTML use a deterministic module-list layout with directed edges.
+For large repositories, restrict the scan to a relevant directory.
+
 ## Unused code analysis
 
 Knip is bundled with Code Standards and uses the consumer

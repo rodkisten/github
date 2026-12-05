@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { scanQuality } from './full-scan.mjs';
+import { toSvg, toHtml } from './graph-render.mjs';
 
 export function buildGraph(modules) {
   if (!Array.isArray(modules)) throw new Error('Missing dependency graph');
@@ -47,10 +48,10 @@ export async function runGraph(command, args) {
     },
   });
   if (values.help) {
-    console.log('rod-standards ' + command + ' [paths...] [--format json|mermaid] [--report-only]');
+    console.log('rod-standards ' + command + ' [paths...] [--format json|mermaid|svg|html] [--report-only]');
     return;
   }
-  if (!['json', 'mermaid'].includes(values.format) ||
+  if (!['json', 'mermaid', 'svg', 'html'].includes(values.format) ||
       (command === 'cycles' && values.format !== 'json')) {
     throw new Error('Unsupported output format');
   }
@@ -64,5 +65,8 @@ export async function runGraph(command, args) {
     return;
   }
   const graph = buildGraph(result.modules);
-  console.log(values.format === 'mermaid' ? toMermaid(graph) : JSON.stringify(graph, null, 2));
+  const renderers = { mermaid: toMermaid, svg: toSvg, html: toHtml };
+  console.log(values.format === 'json'
+    ? JSON.stringify(graph, null, 2)
+    : renderers[values.format](graph));
 }
