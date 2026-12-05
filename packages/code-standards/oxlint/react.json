@@ -1,0 +1,21 @@
+{
+  "extends": [
+    "./base.json"
+  ],
+  "plugins": [
+    "react",
+    "react-hooks",
+    "typescript"
+  ],
+  "rules": {
+    "react/no-multi-comp": "error",
+    "eslint/max-lines-per-function": [
+      "error",
+      {
+        "max": 150,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ]
+  }
+}

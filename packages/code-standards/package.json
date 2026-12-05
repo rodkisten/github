@@ -1,0 +1,15 @@
+{
+  "name": "@rodkisten/code-standards",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./oxlint/base": "./oxlint/base.json",
+    "./oxlint/react": "./oxlint/react.json",
+    "./oxfmt": "./oxfmt.json"
+  },
+  "files": [
+    "oxlint",
+    "oxfmt.json",
+    "README.md"
+  ]
+}
