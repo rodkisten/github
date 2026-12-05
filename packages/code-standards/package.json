@@ -10,7 +10,8 @@
     "./oxlint/library": "./oxlint/library.json",
     "./oxfmt": "./oxfmt.json",
     "./architecture/function-budget": "./architecture/function-budget.mjs",
-    "./architecture/audit": "./architecture/audit.mjs"
+    "./architecture/audit": "./architecture/audit.mjs",
+    "./architecture/component-exports": "./architecture/component-exports.mjs"
   },
   "files": [
     "oxlint",

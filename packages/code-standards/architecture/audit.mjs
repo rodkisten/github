@@ -4,6 +4,7 @@ import { performance } from 'node:perf_hooks';
 
 import { discoverSources } from './discover.mjs';
 import { inspectFunctionBudgets } from './function-budget.mjs';
+import { inspectComponentExports } from './component-exports.mjs';
 
 export async function audit(paths) {
   const start = performance.now();
@@ -24,6 +25,9 @@ export async function audit(paths) {
           file: path,
           ...violation,
         });
+      }
+      for (const violation of inspectComponentExports(file, source)) {
+        violations.push({ file: path, ...violation });
       }
     } catch (error) {
       errors.push({

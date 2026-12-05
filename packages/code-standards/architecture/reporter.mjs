@@ -10,7 +10,7 @@ export function formatReport(report) {
     output.push(
       `✕ ${item.file}:${item.line}`,
       `  ${item.kind} ${item.name}`,
-      `  ${item.lines} lines / ${item.limit} allowed`,
+      item.message ?? `  ${item.lines} lines / ${item.limit} allowed`,
       `  ${item.rule}`,
       '',
     );
