@@ -1,0 +1,81 @@
+name: 🧬 Publish Code Standards
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/code-standards/**'
+      - '.github/workflows/publish-code-standards.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-code-standards
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: 📦 Publish to GitHub Packages
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: packages/code-standards
+
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://npm.pkg.github.com
+          scope: '@rodkisten'
+
+      - name: 📦 Install dependencies
+        run: |
+          npm install --no-save --package-lock=false oxlint oxfmt
+
+      - name: 🧪 Validate package
+        run: npm test
+
+      - name: 🔍 Validate distribution
+        run: npm pack --dry-run
+
+      - name: 🚀 Publish immutable version
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          version="$(node -p "require('./package.json').version")"
+          package="@rodkisten/code-standards@$version"
+
+          if output="$(npm view "$package" version 2>&1)"; then
+            echo "Version $version already published"
+            exit 0
+          fi
+
+          if ! grep -q 'E404' <<< "$output"; then
+            printf '%s\n' "$output" >&2
+            exit 1
+          fi
+
+          npm publish
+
+      - name: 📝 Publication summary
+        run: |
+          version="$(node -p "require('./package.json').version")"
+
+          {
+            echo '## 🧬 Code Standards'
+            echo
+            echo "Version: \`$version\`"
+            echo
+            echo '[GitHub Packages](https://github.com/rodkisten/github/packages)'
+          } >> "$GITHUB_STEP_SUMMARY"

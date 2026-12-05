@@ -46,5 +46,8 @@
     "type": "git",
     "url": "git+https://github.com/rodkisten/github.git",
     "directory": "packages/code-standards"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   }
 }
