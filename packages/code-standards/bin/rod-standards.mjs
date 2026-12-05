@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 
 import { parseArgs } from 'node:util';
+import { readFile } from 'node:fs/promises';
+import {
+  normalizeDependencies,
+  normalizeDuplicates,
+} from '../architecture/quality-reports.mjs';
 import { audit } from '../architecture/audit.mjs';
 import {
   compareBaseline,
@@ -15,6 +20,8 @@ async function main() {
     allowPositionals: true,
     options: {
       json: { type: 'boolean' },
+      'dependency-report': { type: 'string' },
+      'duplicates-report': { type: 'string' },
       baseline: { type: 'string' },
       'update-baseline': { type: 'string' },
       'write-baseline': { type: 'string' },
@@ -31,7 +38,9 @@ Usage:
   rod-standards [paths...] [options]
 
 Options:
-  --json          Machine-readable JSON report
+  --json                 Machine-readable JSON report
+  --dependency-report FILE Import dependency-cruiser JSON
+  --duplicates-report FILE Import jscpd JSON
   --report-only   Do not fail on policy violations
   --update-baseline FILE Reduce existing debt after a full audit
   --baseline FILE        Compare against existing debt
@@ -49,6 +58,28 @@ Exit codes:
   const report = await audit(
     positionals.length ? positionals : ['.'],
   );
+
+  for (const [option, normalize] of [
+    ['dependency-report', normalizeDependencies],
+    ['duplicates-report', normalizeDuplicates],
+  ]) {
+    if (!values[option]) continue;
+
+    const raw = JSON.parse(
+      await readFile(values[option], 'utf8'),
+    );
+
+    report.violations.push(...normalize(raw));
+  }
+
+  report.summary.violations = report.violations.length;
+  report.summary.affectedFiles = new Set(
+    report.violations.map(item => item.file),
+  ).size;
+
+  report.ok =
+    report.violations.length === 0 &&
+    report.errors.length === 0;
 
   const baselineModes = [
     values.baseline,

@@ -12,7 +12,8 @@
     "./architecture/function-budget": "./architecture/function-budget.mjs",
     "./architecture/audit": "./architecture/audit.mjs",
     "./architecture/component-exports": "./architecture/component-exports.mjs",
-    "./architecture/baseline": "./architecture/baseline.mjs"
+    "./architecture/baseline": "./architecture/baseline.mjs",
+    "./architecture/quality-reports": "./architecture/quality-reports.mjs"
   },
   "files": [
     "oxlint",
