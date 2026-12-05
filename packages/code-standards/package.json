@@ -9,15 +9,24 @@
     "./oxlint/worker": "./oxlint/worker.json",
     "./oxlint/library": "./oxlint/library.json",
     "./oxfmt": "./oxfmt.json",
-    "./architecture/function-budget": "./architecture/function-budget.mjs"
+    "./architecture/function-budget": "./architecture/function-budget.mjs",
+    "./architecture/audit": "./architecture/audit.mjs"
   },
   "files": [
     "oxlint",
     "oxfmt.json",
     "README.md",
-    "architecture"
+    "architecture",
+    "bin"
   ],
   "dependencies": {
     "oxc-parser": "0.161.0"
+  },
+  "bin": {
+    "rod-standards": "./bin/rod-standards.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "audit": "node bin/rod-standards.mjs"
   }
 }

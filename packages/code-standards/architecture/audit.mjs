@@ -1,0 +1,51 @@
+import { readFile } from 'node:fs/promises';
+import { relative } from 'node:path';
+import { performance } from 'node:perf_hooks';
+
+import { discoverSources } from './discover.mjs';
+import { inspectFunctionBudgets } from './function-budget.mjs';
+
+export async function audit(paths) {
+  const start = performance.now();
+  const files = await discoverSources(paths);
+  const violations = [];
+  const errors = [];
+
+  for (const file of files) {
+    const path = relative(process.cwd(), file);
+
+    try {
+      const source = await readFile(file, 'utf8');
+
+      for (const violation of inspectFunctionBudgets(file, source)) {
+        violations.push({
+          rule: 'architecture/function-budget',
+          severity: 'error',
+          file: path,
+          ...violation,
+        });
+      }
+    } catch (error) {
+      errors.push({
+        file: path,
+        message: error.message,
+      });
+    }
+  }
+
+  return {
+    schemaVersion: 1,
+    ok: violations.length === 0 && errors.length === 0,
+    summary: {
+      scannedFiles: files.length,
+      affectedFiles: new Set(
+        violations.map(item => item.file),
+      ).size,
+      violations: violations.length,
+      errors: errors.length,
+      durationMs: Math.round(performance.now() - start),
+    },
+    violations,
+    errors,
+  };
+}
