@@ -7,6 +7,7 @@ import { findings, compareBaseline } from './findings.mjs';
 import { discoverWorkspaces, workspaceViolations } from './workspaces.mjs';
 import { scanWorkflows } from './workflow-policy.mjs';
 import { renderSummary } from './render-summary.mjs';
+import { recoverEmptyReport } from './jscpd-eligibility.mjs';
 
 const env = process.env;
 const mode = process.argv[2] ?? 'both';
@@ -22,17 +23,29 @@ function run(pkg, binary, args, version) {
   if (result.error) throw result.error;
   return result;
 }
-function scan(name, fn) {
-  try { report[name] = fn(); } catch (error) { report.errors.push({ tool: name, message: String(error) }); }
+async function scan(name, fn) {
+  try { report[name] = await fn(); } catch (error) { report.errors.push({ tool: name, message: String(error) }); }
 }
-if (mode !== 'architecture') scan('duplicates', () => {
+if (mode !== 'architecture') await scan('duplicates', async () => {
   const config = env.QUALITY_DUPLICATES_CONFIG || fileURLToPath(new URL('./jscpd.json', import.meta.url));
   const result = run('jscpd','jscpd',['--config',resolve(config),'--reporters','json','--output',dir,...paths],env.QUALITY_JSCPD_VERSION || '4.0.5');
   const file = join(dir,'jscpd-report.json');
-  if (result.status !== 0 || !existsSync(file)) throw new Error('jscpd failed: '+result.status);
+  if (result.status !== 0) {
+    throw new Error('jscpd failed: ' + result.status);
+  }
+
+  if (!existsSync(file)) {
+    const version = env.QUALITY_JSCPD_VERSION || '4.0.5';
+
+    if (version !== '4.0.5' || env.QUALITY_DUPLICATES_CONFIG) {
+      throw new Error('jscpd report missing with custom scanner settings');
+    }
+
+    return recoverEmptyReport(paths, resolve(config));
+  }
   return JSON.parse(readFileSync(file,'utf8'));
 });
-if (mode !== 'duplicates') scan('architecture', () => {
+if (mode !== 'duplicates') await scan('architecture', () => {
   const config = env.QUALITY_ARCHITECTURE_CONFIG || fileURLToPath(new URL('./dependency-cruiser.cjs', import.meta.url));
   const result = run('dependency-cruiser','depcruise',['--config',resolve(config),'--output-type','json',...paths],env.QUALITY_DEPENDENCY_CRUISER_VERSION || '17.3.1');
   if (![0,1].includes(result.status)) throw new Error('dependency-cruiser failed: '+result.status);

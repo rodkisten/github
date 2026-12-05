@@ -18,6 +18,27 @@ import {
 import { formatReport } from '../architecture/reporter.mjs';
 
 async function main() {
+  const command = process.argv[2];
+
+  if (command === 'lint' || command === 'format') {
+    const { runTool } = await import('../tools/run.mjs');
+
+    return runTool(
+      command === 'lint' ? 'oxlint' : 'oxfmt',
+      process.argv.slice(3),
+    );
+  }
+
+  if (command === 'workspaces') {
+    const { createWorkspacePlan } =
+      await import('../init/workspace-plan.mjs');
+
+    const plan = await createWorkspacePlan(process.cwd());
+
+    console.log(JSON.stringify(plan, null, 2));
+    return;
+  }
+
   if (process.argv[2] === 'init') {
     const { runInit } = await import('../init/command.mjs');
     return runInit(process.argv.slice(3));

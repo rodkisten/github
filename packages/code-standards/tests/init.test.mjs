@@ -34,7 +34,7 @@ test('detects React', () => {
 
 test('detects Cloudflare Workers', () => {
   assert.equal(
-    detectPreset({ devDependencies: { wrangler: '4' } }),
+    detectPreset({ devDependencies: { wrangler: '4' } }, { workerConfig: true }),
     'worker',
   );
 });
@@ -100,5 +100,65 @@ test('rejects unknown presets', async t => {
   await assert.rejects(
     initialize(root, { preset: 'invalid' }),
     /Unknown preset/,
+  );
+});
+
+test('detects browser userscripts', () => {
+  assert.equal(
+    detectPreset({}, { userscript: true }),
+    'browser',
+  );
+});
+
+test('detects Dexie browser projects', () => {
+  assert.equal(
+    detectPreset({ dependencies: { dexie: '4' } }),
+    'browser',
+  );
+});
+
+test('detects shared libraries', () => {
+  assert.equal(
+    detectPreset({}, { path: 'packages/contracts' }),
+    'library',
+  );
+});
+
+test('worker types alone do not imply worker runtime', () => {
+  assert.equal(
+    detectPreset({
+      devDependencies: {
+        '@cloudflare/workers-types': '4',
+      },
+    }, {
+      path: 'packages/database',
+    }),
+    'library',
+  );
+});
+
+test('detects worker configuration', () => {
+  assert.equal(
+    detectPreset({}, { workerConfig: true }),
+    'worker',
+  );
+});
+
+test('explicit manifest preset overrides detection', () => {
+  assert.equal(
+    detectPreset({
+      dependencies: { react: '19' },
+      rodStandards: { preset: 'worker' },
+    }),
+    'worker',
+  );
+});
+
+test('invalid manifest preset is rejected', () => {
+  assert.throws(
+    () => detectPreset({
+      rodStandards: { preset: 'invalid' },
+    }),
+    /Invalid rodStandards.preset/,
   );
 });

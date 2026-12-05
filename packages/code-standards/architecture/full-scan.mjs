@@ -107,6 +107,10 @@ export async function scanQuality(
       ['architecture', normalizeDependencies],
       ['duplicates', normalizeDuplicates],
     ]) {
+      if (raw.errors.some(error => error.tool === name)) {
+        continue;
+      }
+
       try {
         violations.push(...normalize(raw[name]));
       } catch (error) {
