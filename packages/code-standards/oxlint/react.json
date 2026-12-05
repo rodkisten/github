@@ -7,8 +7,15 @@
     "react-hooks",
     "typescript"
   ],
+  "settings": {
+    "react": { "version": "19.0" }
+  },
   "rules": {
+    "react/react-in-jsx-scope": "off",
+    "react/jsx-uses-react": "off",
     "react/no-multi-comp": "error",
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "error",
     "eslint/max-lines-per-function": [
       "error",
       {

@@ -49,6 +49,19 @@ test('base rejects oversized files and functions', () => {
     });
   }
 });
+test('React 19 accepts ref as a prop and automatic JSX runtime', () => {
+  fixture('button.tsx', 'import type { Ref } from "react";\nexport function Button({ ref }: { ref?: Ref<HTMLButtonElement> }) { return <button ref={ref} />; }\n', file => {
+    const result = run('oxlint', ['-c', join(root, 'oxlint/react.json'), file]);
+    assert.equal(result.status, 0, result.output);
+  });
+});
+test('React rejects conditional hooks', () => {
+  fixture('counter.tsx', 'import { useState } from "react";\nexport function Counter({ enabled }: { enabled: boolean }) { if (enabled) { useState(0); } return <div />; }\n', file => {
+    const result = run('oxlint', ['-c', join(root, 'oxlint/react.json'), file]);
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /rules-of-hooks/);
+  });
+});
 test('react rejects multiple components', () => {
   fixture('components.tsx', 'export function First() { return <div />; }\nexport function Second() { return <span />; }\n', file => {
     const result = run('oxlint', ['-c', join(root, 'oxlint/react.json'), file]);
