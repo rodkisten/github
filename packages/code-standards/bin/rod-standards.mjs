@@ -7,6 +7,7 @@ import {
   normalizeDuplicates,
 } from '../architecture/quality-reports.mjs';
 import { audit } from '../architecture/audit.mjs';
+import { createScope } from '../architecture/baseline-scope.mjs';
 import { scanQuality } from '../architecture/full-scan.mjs';
 import {
   compareBaseline,
@@ -74,7 +75,7 @@ Exit codes:
   }
 
   if ((
-    values.full ||
+    values.scanner ||
     values['dependency-report'] ||
     values['duplicates-report']
   ) && (
@@ -83,13 +84,20 @@ Exit codes:
     values['update-baseline']
   )) {
     throw new Error(
-      'Combined scans require a scoped baseline; use --report-only for now',
+      'Baselines require the standard scanners, not imported reports or scanner overrides',
     );
   }
 
   const started = performance.now();
   const report = await audit(
     positionals.length ? positionals : ['.'],
+  );
+
+  report.scope = createScope(
+    positionals.length ? positionals : ['.'],
+    values.full
+      ? ['ast', 'dependency-cruiser', 'jscpd', 'workflow-policy']
+      : ['ast'],
   );
 
   if (values.full) {
@@ -163,10 +171,12 @@ Exit codes:
     report.baseline = {
       known: comparison.known.length,
       introduced: comparison.introduced.length,
+      worsened: comparison.worsened.length,
       resolved: comparison.resolved.length,
     };
 
     report.knownViolations = comparison.known;
+    report.worsenedViolations = comparison.worsened;
     report.violations = comparison.introduced;
 
     report.summary.violations = report.violations.length;
