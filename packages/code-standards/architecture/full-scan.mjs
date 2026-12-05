@@ -22,7 +22,7 @@ const defaultScanner = fileURLToPath(
 
 export async function scanQuality(
   paths,
-  { scanner = defaultScanner, mode = 'both' } = {},
+  { scanner = defaultScanner, mode = 'both', includeGraph = false } = {},
 ) {
   if (!['both', 'architecture', 'duplicates'].includes(mode)) {
     throw new Error('Invalid quality scan mode');
@@ -128,6 +128,7 @@ export async function scanQuality(
     return {
       violations,
       errors,
+      ...(includeGraph ? { modules: raw.architecture?.modules } : {}),
       summary: {
         dependencyViolations:
           raw.architecture?.summary?.violations?.length ?? 0,

@@ -20,6 +20,11 @@ import { formatReport } from '../architecture/reporter.mjs';
 async function main() {
   const command = process.argv[2];
 
+  if (command === 'graph' || command === 'cycles') {
+    const { runGraph } = await import('../architecture/graph-command.mjs');
+    return runGraph(command, process.argv.slice(3));
+  }
+
   const qualityMode = ['architecture', 'duplicates'].includes(command)
     ? command : 'both';
   if (qualityMode !== 'both') {
@@ -87,6 +92,8 @@ Options:
   unused                 Run only Knip analysis
   architecture           Run AST and dependency architecture checks
   duplicates             Run only duplication checks
+  cycles                 Report circular dependencies
+  graph                  Export dependency graph (JSON or Mermaid)
   --scanner FILE         Override the quality scanner path
   --dependency-report FILE Import dependency-cruiser JSON
   --duplicates-report FILE Import jscpd JSON
