@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/knip@6.52.0/schema.json",
+  "ignoreDependencies": [
+    "oxlint",
+    "oxfmt"
+  ]
+}

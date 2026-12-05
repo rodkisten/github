@@ -20,6 +20,10 @@ import { formatReport } from '../architecture/reporter.mjs';
 async function main() {
   const command = process.argv[2];
 
+  if (command === 'unused') {
+    process.argv.splice(2, 1, '.', '--unused', '--unused-only');
+  }
+
   if (command === 'lint' || command === 'format') {
     const { runTool } = await import('../tools/run.mjs');
 
@@ -49,6 +53,8 @@ async function main() {
     options: {
       json: { type: 'boolean' },
       full: { type: 'boolean' },
+      unused: { type: 'boolean' },
+      'unused-only': { type: 'boolean' },
       scanner: { type: 'string' },
       'dependency-report': { type: 'string' },
       'duplicates-report': { type: 'string' },
@@ -70,7 +76,9 @@ Usage:
 
 Options:
   --json                 Machine-readable JSON report
-  --full                 Run all quality scanners
+  --full                 Run architecture and duplication scanners
+  --unused               Include Knip analysis
+  unused                 Run only Knip analysis
   --scanner FILE         Override the quality scanner path
   --dependency-report FILE Import dependency-cruiser JSON
   --duplicates-report FILE Import jscpd JSON
@@ -115,16 +123,40 @@ Exit codes:
     );
   }
 
+  if (values.unused && positionals.some(path => path !== '.')) {
+    throw new Error('Knip requires a full repository audit');
+  }
+
+  if (values['unused-only'] && (
+    !values.unused || values.full ||
+    values['dependency-report'] ||
+    values['duplicates-report']
+  )) {
+    throw new Error('Invalid unused-only scanner combination');
+  }
+
   const started = performance.now();
-  const report = await audit(
-    positionals.length ? positionals : ['.'],
-  );
+  const report = values['unused-only']
+    ? {
+        schemaVersion: 1,
+        ok: true,
+        summary: { scannedFiles: 0 },
+        violations: [],
+        errors: [],
+      }
+    : await audit(
+        positionals.length ? positionals : ['.'],
+      );
 
   report.scope = createScope(
     positionals.length ? positionals : ['.'],
-    values.full
-      ? ['ast', 'dependency-cruiser', 'jscpd', 'workflow-policy']
-      : ['ast'],
+    [
+      ...(values['unused-only'] ? [] : ['ast']),
+      ...(values.full
+        ? ['dependency-cruiser', 'jscpd', 'workflow-policy']
+        : []),
+      ...(values.unused ? ['knip'] : []),
+    ],
   );
 
   if (values.full) {
@@ -149,6 +181,20 @@ Exit codes:
     );
 
     report.violations.push(...normalize(raw));
+  }
+
+  if (values.unused) {
+    try {
+      const { scanUnused } =
+        await import('../architecture/knip-scan.mjs');
+
+      report.violations.push(...await scanUnused());
+    } catch (error) {
+      report.errors.push({
+        file: 'quality/knip',
+        message: error.message,
+      });
+    }
   }
 
   report.summary.errors = report.errors.length;

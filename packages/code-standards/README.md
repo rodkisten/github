@@ -42,3 +42,33 @@ using the same scanner configuration.
 
 The package does not require a checkout of the central
 repository at runtime.
+
+## Unused code analysis
+
+Knip is bundled with Code Standards and uses the consumer
+repository's own configuration and framework plugins.
+
+```sh
+rod-standards unused
+rod-standards unused --report-only
+rod-standards unused --json
+rod-standards . --full --unused
+```
+
+Create and enforce an independent unused-code baseline:
+
+```sh
+rod-standards unused --write-baseline .knip-baseline.json
+rod-standards unused --baseline .knip-baseline.json
+rod-standards unused --update-baseline .knip-baseline.json
+```
+
+Knip requires a repository-wide scan. Partial source scans
+cannot reliably identify unused files or exports.
+
+Existing architecture baselines remain compatible.
+Adding `--unused` changes the scanner scope and requires
+a baseline with the corresponding scope.
+
+No automatic code removal is performed.
+Circular dependency checks remain owned by Dependency Cruiser.

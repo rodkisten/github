@@ -34,10 +34,11 @@
     "tools"
   ],
   "dependencies": {
+    "jscpd": "4.0.5",
+    "knip": "6.52.0",
     "oxc-parser": "0.161.0",
-    "oxlint": "1.96.0",
     "oxfmt": "0.81.0",
-    "jscpd": "4.0.5"
+    "oxlint": "1.96.0"
   },
   "bin": {
     "rod-standards": "./bin/rod-standards.mjs"
