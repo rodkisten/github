@@ -17,7 +17,7 @@ import {
 const execute = promisify(execFile);
 
 const defaultScanner = fileURLToPath(
-  new URL('../../../quality/scan.mjs', import.meta.url),
+  new URL('../quality/scan.mjs', import.meta.url),
 );
 
 export async function scanQuality(

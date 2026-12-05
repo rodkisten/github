@@ -1,6 +1,6 @@
 {
   "name": "@rodkisten/code-standards",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "exports": {
     "./oxlint/base": "./oxlint/base.json",
@@ -13,14 +13,20 @@
     "./architecture/audit": "./architecture/audit.mjs",
     "./architecture/component-exports": "./architecture/component-exports.mjs",
     "./architecture/baseline": "./architecture/baseline.mjs",
-    "./architecture/quality-reports": "./architecture/quality-reports.mjs"
+    "./architecture/quality-reports": "./architecture/quality-reports.mjs",
+    "./quality/dependency-cruiser": "./quality/dependency-cruiser.cjs",
+    "./quality/jscpd": "./quality/jscpd.json",
+    "./architecture/full-scan": "./architecture/full-scan.mjs",
+    "./architecture/baseline-scope": "./architecture/baseline-scope.mjs",
+    "./package.json": "./package.json"
   },
   "files": [
     "oxlint",
     "oxfmt.json",
     "README.md",
     "architecture",
-    "bin"
+    "bin",
+    "quality"
   ],
   "dependencies": {
     "oxc-parser": "0.161.0"
@@ -31,5 +37,14 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "audit": "node bin/rod-standards.mjs"
+  },
+  "description": "Shared linting, formatting and architecture policies for Rod projects",
+  "engines": {
+    "node": ">=24"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rodkisten/github.git",
+    "directory": "packages/code-standards"
   }
 }
