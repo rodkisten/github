@@ -1,3 +1,4 @@
+import { filterGitIgnored } from './git-ignore.mjs';
 import { readdir, lstat } from 'node:fs/promises';
 import { resolve, basename } from 'node:path';
 
@@ -52,5 +53,5 @@ export async function discoverSources(paths) {
     await visit(resolve(path));
   }
 
-  return [...files].sort();
+  return filterGitIgnored([...files].sort());
 }

@@ -1,33 +1,9 @@
-import { parseSync } from 'oxc-parser';
-
-const functionTypes = new Set([
-  'FunctionDeclaration',
-  'FunctionExpression',
-  'ArrowFunctionExpression',
-]);
-
-function children(node) {
-  return Object.values(node)
-    .flatMap(value => Array.isArray(value) ? value : [value])
-    .filter(value =>
-      value &&
-      typeof value === 'object' &&
-      typeof value.type === 'string'
-    );
-}
-
-function hasJsx(node) {
-  if (
-    node.type === 'JSXElement' ||
-    node.type === 'JSXFragment'
-  ) {
-    return true;
-  }
-
-  return children(node).some(child =>
-    !functionTypes.has(child.type) && hasJsx(child)
-  );
-}
+import {
+  createSourceContext,
+  functionTypes,
+  children,
+  hasJsx,
+} from './source-context.mjs';
 
 function nameOf(node, ancestors) {
   const parent = ancestors.at(-1);
@@ -49,13 +25,11 @@ function nameOf(node, ancestors) {
   return node.id?.name ?? '';
 }
 
-export function inspectFunctionBudgets(filename, source) {
-  const parsed = parseSync(filename, source);
-
-  if (parsed.errors.length) {
-    throw new Error(`Cannot inspect invalid source: ${filename}`);
-  }
-
+export function inspectFunctionBudgets(
+  filename,
+  source,
+  context = createSourceContext(filename, source),
+) {
   const violations = [];
 
   function visit(node, ancestors) {
@@ -68,11 +42,7 @@ export function inspectFunctionBudgets(filename, source) {
       const hook = /^use[A-Z]/.test(name);
       const limit = component ? 150 : 60;
 
-      const lines = source
-        .slice(node.start, node.end)
-        .split(/\r?\n/)
-        .filter(line => line.trim())
-        .length;
+      const lines = context.countLines(node.start, node.end);
 
       if (lines > limit) {
         violations.push({
@@ -84,9 +54,10 @@ export function inspectFunctionBudgets(filename, source) {
               : 'function',
           lines,
           limit,
-          line: source
-            .slice(0, node.start)
-            .split('\n').length,
+          ...context.location(node.start),
+          suggestion: component
+            ? 'Extract rendering and interaction logic into smaller modules'
+            : 'Extract independent responsibilities into smaller functions',
         });
       }
     }
@@ -96,7 +67,7 @@ export function inspectFunctionBudgets(filename, source) {
     }
   }
 
-  visit(parsed.program, []);
+  visit(context.program, []);
 
   return violations;
 }

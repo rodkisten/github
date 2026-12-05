@@ -86,3 +86,41 @@ export async function saveBaseline(path, report) {
 
   return baseline;
 }
+
+export async function tightenBaseline(path, report) {
+  const previous = await loadBaseline(path);
+
+  if (report.errors.length) {
+    throw new Error('Cannot update baseline after an incomplete audit');
+  }
+
+  const comparison = compareBaseline(report, previous);
+
+  if (comparison.introduced.length) {
+    throw new Error(
+      'Cannot update baseline while new violations exist',
+    );
+  }
+
+  const next = createBaseline(report);
+  const { rename, unlink } = await import('node:fs/promises');
+  const { randomUUID } = await import('node:crypto');
+
+  const temporary = `${path}.${randomUUID()}.tmp`;
+
+  try {
+    await writeFile(
+      temporary,
+      JSON.stringify(next, null, 2) + '\n',
+      { flag: 'wx' },
+    );
+
+    await rename(temporary, path);
+  } finally {
+    await unlink(temporary).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+  }
+
+  return next;
+}

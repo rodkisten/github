@@ -6,6 +6,7 @@ import {
   compareBaseline,
   loadBaseline,
   saveBaseline,
+  tightenBaseline,
 } from '../architecture/baseline.mjs';
 import { formatReport } from '../architecture/reporter.mjs';
 
@@ -15,6 +16,7 @@ async function main() {
     options: {
       json: { type: 'boolean' },
       baseline: { type: 'string' },
+      'update-baseline': { type: 'string' },
       'write-baseline': { type: 'string' },
       'report-only': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -31,6 +33,7 @@ Usage:
 Options:
   --json          Machine-readable JSON report
   --report-only   Do not fail on policy violations
+  --update-baseline FILE Reduce existing debt after a full audit
   --baseline FILE        Compare against existing debt
   --write-baseline FILE  Record current debt in a new file
   -h, --help             Show help
@@ -47,8 +50,26 @@ Exit codes:
     positionals.length ? positionals : ['.'],
   );
 
-  if (values.baseline && values['write-baseline']) {
+  const baselineModes = [
+    values.baseline,
+    values['write-baseline'],
+    values['update-baseline'],
+  ].filter(Boolean);
+
+  if (baselineModes.length > 1) {
     throw new Error('Choose baseline comparison or creation');
+  }
+
+  if (values['update-baseline']) {
+    if (positionals.length && (
+      positionals.length !== 1 ||
+      positionals[0] !== '.'
+    )) {
+      throw new Error('Baseline updates require a full repository audit');
+    }
+
+    await tightenBaseline(values['update-baseline'], report);
+    values.baseline = values['update-baseline'];
   }
 
   if (values['write-baseline']) {

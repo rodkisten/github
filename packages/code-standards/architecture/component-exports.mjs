@@ -1,32 +1,8 @@
-import { parseSync } from 'oxc-parser';
-
-const functionTypes = new Set([
-  'FunctionDeclaration',
-  'FunctionExpression',
-  'ArrowFunctionExpression',
-]);
-
-function containsJsx(node) {
-  if (!node || typeof node !== 'object') return false;
-
-  if (
-    node.type === 'JSXElement' ||
-    node.type === 'JSXFragment'
-  ) {
-    return true;
-  }
-
-  return Object.values(node).some(value => {
-    const children = Array.isArray(value) ? value : [value];
-
-    return children.some(child =>
-      child &&
-      typeof child === 'object' &&
-      !functionTypes.has(child.type) &&
-      containsJsx(child)
-    );
-  });
-}
+import {
+  createSourceContext,
+  functionTypes,
+  hasJsx,
+} from './source-context.mjs';
 
 function unwrap(node) {
   if (!node) return null;
@@ -79,30 +55,28 @@ function declarationNames(node) {
   return [...declarations.keys()];
 }
 
-export function inspectComponentExports(filename, source) {
-  const parsed = parseSync(filename, source);
-
-  if (parsed.errors.length) {
-    throw new Error(`Cannot inspect invalid source: ${filename}`);
-  }
-
+export function inspectComponentExports(
+  filename,
+  source,
+  context = createSourceContext(filename, source),
+) {
   const declarations = new Map();
   const exported = new Map();
 
-  for (const node of parsed.program.body) {
+  for (const node of context.program.body) {
     collectDeclaration(node.declaration ?? node, declarations);
   }
 
   function register(name, node) {
     const fn = unwrap(node);
 
-    if (!fn || !containsJsx(fn.body)) return;
+    if (!fn || !hasJsx(fn.body)) return;
     if (name !== 'default' && !/^[A-Z]/.test(name)) return;
 
     exported.set(fn.start, { name, node: fn });
   }
 
-  for (const node of parsed.program.body) {
+  for (const node of context.program.body) {
     if (node.type === 'ExportNamedDeclaration') {
       if (node.exportKind === 'type' || node.source) continue;
 
@@ -144,7 +118,7 @@ export function inspectComponentExports(filename, source) {
     severity: 'error',
     kind: 'component-export',
     name,
-    line: source.slice(0, node.start).split('\n').length,
+    ...context.location(node.start),
     limit: 1,
     count: components.length,
     message: `Extract ${name} into its own component file`,

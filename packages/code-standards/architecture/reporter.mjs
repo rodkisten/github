@@ -1,3 +1,5 @@
+import { formatDiagnostic } from './diagnostic.mjs';
+
 export function formatReport(report) {
   const output = [
     '',
@@ -8,10 +10,7 @@ export function formatReport(report) {
 
   for (const item of report.violations) {
     output.push(
-      `✕ ${item.file}:${item.line}`,
-      `  ${item.kind} ${item.name}`,
-      item.message ?? `  ${item.lines} lines / ${item.limit} allowed`,
-      `  ${item.rule}`,
+      formatDiagnostic(item, Boolean(process.stdout.isTTY)),
       '',
     );
   }

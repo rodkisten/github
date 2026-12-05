@@ -3,6 +3,7 @@ import { relative } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
 import { discoverSources } from './discover.mjs';
+import { createSourceContext } from './source-context.mjs';
 import { inspectFunctionBudgets } from './function-budget.mjs';
 import { inspectComponentExports } from './component-exports.mjs';
 
@@ -17,8 +18,9 @@ export async function audit(paths) {
 
     try {
       const source = await readFile(file, 'utf8');
+      const context = createSourceContext(file, source);
 
-      for (const violation of inspectFunctionBudgets(file, source)) {
+      for (const violation of inspectFunctionBudgets(file, source, context)) {
         violations.push({
           rule: 'architecture/function-budget',
           severity: 'error',
@@ -26,7 +28,7 @@ export async function audit(paths) {
           ...violation,
         });
       }
-      for (const violation of inspectComponentExports(file, source)) {
+      for (const violation of inspectComponentExports(file, source, context)) {
         violations.push({ file: path, ...violation });
       }
     } catch (error) {
