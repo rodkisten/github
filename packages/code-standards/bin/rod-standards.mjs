@@ -20,6 +20,12 @@ import { formatReport } from '../architecture/reporter.mjs';
 async function main() {
   const command = process.argv[2];
 
+  const qualityMode = ['architecture', 'duplicates'].includes(command)
+    ? command : 'both';
+  if (qualityMode !== 'both') {
+    process.argv.splice(2, 1, '--full');
+  }
+
   if (command === 'unused') {
     process.argv.splice(2, 1, '.', '--unused', '--unused-only');
   }
@@ -79,6 +85,8 @@ Options:
   --full                 Run architecture and duplication scanners
   --unused               Include Knip analysis
   unused                 Run only Knip analysis
+  architecture           Run AST and dependency architecture checks
+  duplicates             Run only duplication checks
   --scanner FILE         Override the quality scanner path
   --dependency-report FILE Import dependency-cruiser JSON
   --duplicates-report FILE Import jscpd JSON
@@ -136,7 +144,7 @@ Exit codes:
   }
 
   const started = performance.now();
-  const report = values['unused-only']
+  const report = (values['unused-only'] || qualityMode === 'duplicates')
     ? {
         schemaVersion: 1,
         ok: true,
@@ -151,9 +159,12 @@ Exit codes:
   report.scope = createScope(
     positionals.length ? positionals : ['.'],
     [
-      ...(values['unused-only'] ? [] : ['ast']),
+      ...(values['unused-only'] || qualityMode === 'duplicates' ? [] : ['ast']),
       ...(values.full
-        ? ['dependency-cruiser', 'jscpd', 'workflow-policy']
+        ? [
+            ...(qualityMode !== 'duplicates' ? ['dependency-cruiser', 'workflow-policy'] : []),
+            ...(qualityMode !== 'architecture' ? ['jscpd'] : []),
+          ]
         : []),
       ...(values.unused ? ['knip'] : []),
     ],
@@ -162,7 +173,7 @@ Exit codes:
   if (values.full) {
     const quality = await scanQuality(
       positionals.length ? positionals : ['.'],
-      { scanner: values.scanner },
+      { scanner: values.scanner, mode: qualityMode },
     );
 
     report.violations.push(...quality.violations);

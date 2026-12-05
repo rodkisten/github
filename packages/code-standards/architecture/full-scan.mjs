@@ -22,8 +22,11 @@ const defaultScanner = fileURLToPath(
 
 export async function scanQuality(
   paths,
-  { scanner = defaultScanner } = {},
+  { scanner = defaultScanner, mode = 'both' } = {},
 ) {
+  if (!['both', 'architecture', 'duplicates'].includes(mode)) {
+    throw new Error('Invalid quality scan mode');
+  }
   if (
     !paths.length ||
     paths.some(path =>
@@ -59,7 +62,7 @@ export async function scanQuality(
     try {
       await execute(
         process.execPath,
-        [resolve(scanner), 'both'],
+        [resolve(scanner), mode],
         {
           env,
           maxBuffer: 64 * 1024 * 1024,
@@ -107,6 +110,7 @@ export async function scanQuality(
       ['architecture', normalizeDependencies],
       ['duplicates', normalizeDuplicates],
     ]) {
+      if (mode !== 'both' && mode !== name) continue;
       if (raw.errors.some(error => error.tool === name)) {
         continue;
       }
