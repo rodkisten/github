@@ -23,8 +23,6 @@ runAction('Shell Command', async ({ core, step, logger, style, summary, utils })
     return execResult;
   }, { isSuccess: result => result.exitCode === 0 });
 
-  logger.divider('Outputs & Summary');
-
   setOutputs({
     'exit-code': result.exitCode,
     'duration-ms': result.durationMs,
@@ -35,7 +33,8 @@ runAction('Shell Command', async ({ core, step, logger, style, summary, utils })
     .kv({
       Status: result.exitCode === 0 ? '✅ Success' : `❌ Failed (${result.exitCode})`,
       'Exit code': result.exitCode,
-      Duration: `${result.durationMs} ms`,
+      Duration: result.durationMs < 1000 ? `${result.durationMs} ms` : `${(result.durationMs / 1000).toFixed(2)} s`,
+      Shell: inputs.shell,
     })
     .write();
 
@@ -47,5 +46,4 @@ runAction('Shell Command', async ({ core, step, logger, style, summary, utils })
   }
 
   logger.success(`${inputs.title} completed in ${style.bold(`${result.durationMs}ms`)}`);
-  logger.divider('', '═');
 });
