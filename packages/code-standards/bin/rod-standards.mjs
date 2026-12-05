@@ -7,6 +7,7 @@ import {
   normalizeDuplicates,
 } from '../architecture/quality-reports.mjs';
 import { audit } from '../architecture/audit.mjs';
+import { scanQuality } from '../architecture/full-scan.mjs';
 import {
   compareBaseline,
   loadBaseline,
@@ -20,6 +21,8 @@ async function main() {
     allowPositionals: true,
     options: {
       json: { type: 'boolean' },
+      full: { type: 'boolean' },
+      scanner: { type: 'string' },
       'dependency-report': { type: 'string' },
       'duplicates-report': { type: 'string' },
       baseline: { type: 'string' },
@@ -39,6 +42,8 @@ Usage:
 
 Options:
   --json                 Machine-readable JSON report
+  --full                 Run all quality scanners
+  --scanner FILE         Override the quality scanner path
   --dependency-report FILE Import dependency-cruiser JSON
   --duplicates-report FILE Import jscpd JSON
   --report-only   Do not fail on policy violations
@@ -55,9 +60,48 @@ Exit codes:
     return;
   }
 
+  if (values.scanner && !values.full) {
+    throw new Error('--scanner requires --full');
+  }
+
+  if (values.full && (
+    values['dependency-report'] ||
+    values['duplicates-report']
+  )) {
+    throw new Error(
+      '--full cannot be combined with imported reports',
+    );
+  }
+
+  if ((
+    values.full ||
+    values['dependency-report'] ||
+    values['duplicates-report']
+  ) && (
+    values.baseline ||
+    values['write-baseline'] ||
+    values['update-baseline']
+  )) {
+    throw new Error(
+      'Combined scans require a scoped baseline; use --report-only for now',
+    );
+  }
+
+  const started = performance.now();
   const report = await audit(
     positionals.length ? positionals : ['.'],
   );
+
+  if (values.full) {
+    const quality = await scanQuality(
+      positionals.length ? positionals : ['.'],
+      { scanner: values.scanner },
+    );
+
+    report.violations.push(...quality.violations);
+    report.errors.push(...quality.errors);
+    report.quality = quality.summary;
+  }
 
   for (const [option, normalize] of [
     ['dependency-report', normalizeDependencies],
@@ -71,6 +115,11 @@ Exit codes:
 
     report.violations.push(...normalize(raw));
   }
+
+  report.summary.errors = report.errors.length;
+  report.summary.durationMs = Math.round(
+    performance.now() - started,
+  );
 
   report.summary.violations = report.violations.length;
   report.summary.affectedFiles = new Set(

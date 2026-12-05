@@ -18,8 +18,11 @@ export function normalizeDependencies(report, root = process.cwd()) {
     .filter(item => item.rule?.severity === 'error')
     .map(item => {
       const from = normalizePath(item.from, root);
-      const to = normalizePath(item.to, root);
       const rule = item.rule.name;
+      const workflow = from.startsWith('.github/workflows/');
+      const to = workflow
+        ? item.to
+        : normalizePath(item.to, root);
 
       const cycle = (item.cycle ?? [])
         .map(entry =>
@@ -32,18 +35,20 @@ export function normalizeDependencies(report, root = process.cwd()) {
         : [from, to];
 
       return {
-        rule: `dependency/${rule}`,
+        rule: `${workflow ? 'workflow' : 'dependency'}/${rule}`,
         severity: 'error',
         file: from,
         line: 1,
         column: 1,
-        kind: 'dependency',
+        kind: workflow ? 'workflow' : 'dependency',
         name: to,
         count: 1,
-        relatedFiles: [to],
+        relatedFiles: workflow ? [] : [to],
         chain,
         message: `${rule}: ${chain.join(' → ')}`,
-        suggestion: rule === 'no-circular'
+        suggestion: workflow
+          ? 'Reuse the corresponding centralized action from rodkisten/github'
+          : rule === 'no-circular'
           ? 'Extract shared responsibilities into an independent module'
           : 'Review the dependency boundary and module resolution',
       };

@@ -38,7 +38,7 @@ if (mode !== 'duplicates') scan('architecture', () => {
   if (![0,1].includes(result.status)) throw new Error('dependency-cruiser failed: '+result.status);
   const data = JSON.parse(result.stdout);
   if (!Array.isArray(data.summary?.violations)) throw new Error('Invalid architecture report');
-  if (!env.QUALITY_ARCHITECTURE_CONFIG) data.summary.violations.push(...workspaceViolations(data.modules,discoverWorkspaces()),...scanWorkflows());
+  if (!env.QUALITY_ARCHITECTURE_CONFIG) data.summary.violations.push(...workspaceViolations(data.modules,discoverWorkspaces()),...(paths.some(path => resolve(path) === process.cwd()) ? scanWorkflows() : []));
   return data;
 });
 const duplicates = report.duplicates?.duplicates?.length ?? 0;
@@ -54,7 +54,7 @@ try {
   }
 } catch (error) { report.errors.push({tool:'baseline',message:String(error)}); }
 report.newFindings = compareBaseline(report.findings,baseline);
-const output = join(dir,'quality.json');
+const output = env.QUALITY_OUTPUT ? resolve(env.QUALITY_OUTPUT) : join(dir,'quality.json');
 writeFileSync(output, JSON.stringify(report,null,2));
 const summary = ['## Code quality', '', '| Check | Findings |','| --- | --- |', '| Duplicates | '+duplicates+' |','| Architecture | '+violations.length+' |','| Execution errors | '+report.errors.length+' |',''].join('\n');
 const cell = value => String(value ?? '').replaceAll('|','\\|').replace(/[\r\n]/g,' ');

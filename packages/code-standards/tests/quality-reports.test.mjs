@@ -93,3 +93,28 @@ test('invalid reports fail instead of hiding violations', () => {
   assert.throws(() => normalizeDependencies({}));
   assert.throws(() => normalizeDuplicates({}));
 });
+
+test('workflow violations preserve action identity', () => {
+  const [item] = normalizeDependencies({
+    summary: {
+      violations: [{
+        from: '.github/workflows/ci.yml',
+        to: 'pnpm/action-setup',
+        rule: {
+          name: 'reuse-centralized-setup',
+          severity: 'error',
+        },
+      }],
+    },
+  });
+
+  assert.equal(
+    item.rule,
+    'workflow/reuse-centralized-setup',
+  );
+
+  assert.equal(item.kind, 'workflow');
+  assert.equal(item.name, 'pnpm/action-setup');
+  assert.deepEqual(item.relatedFiles, []);
+  assert.match(item.suggestion, /rodkisten\/github/);
+});
