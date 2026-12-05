@@ -21,7 +21,7 @@ function fixture(name, content, callback) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
-for (const preset of ['base', 'react']) {
+for (const preset of ['base', 'react', 'node', 'worker', 'library']) {
   test(preset + ' accepts valid TypeScript', () => {
     fixture('valid.ts', 'export const value: number = 1;\n', file => {
       const result = run('oxlint', ['-c', join(root, 'oxlint', preset + '.json'), file]);
@@ -34,6 +34,26 @@ test('base rejects explicit any', () => {
     const result = run('oxlint', ['-c', join(root, 'oxlint/base.json'), file]);
     assert.equal(result.status, 1, result.output);
     assert.match(result.output, /no-explicit-any/);
+  });
+});
+test('base rejects oversized files and functions', () => {
+  const cases = [
+    ['max-lines', Array.from({length: 301}, (_, i) => 'export const v' + i + ' = ' + i + ';').join('\n')],
+    ['max-lines-per-function', 'export function huge() {\nlet n = 0;\n' + 'n += 1;\n'.repeat(65) + 'return n;\n}'],
+  ];
+  for (const [rule, source] of cases) {
+    fixture('oversized.ts', source, file => {
+      const result = run('oxlint', ['-c', join(root, 'oxlint/base.json'), file]);
+      assert.equal(result.status, 1, result.output);
+      assert.match(result.output, new RegExp(rule));
+    });
+  }
+});
+test('react rejects multiple components', () => {
+  fixture('components.tsx', 'export function First() { return <div />; }\nexport function Second() { return <span />; }\n', file => {
+    const result = run('oxlint', ['-c', join(root, 'oxlint/react.json'), file]);
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /no-multi-comp/);
   });
 });
 test('formatter accepts canonical output and rejects unformatted source', () => {

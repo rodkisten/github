@@ -5,6 +5,9 @@
   "exports": {
     "./oxlint/base": "./oxlint/base.json",
     "./oxlint/react": "./oxlint/react.json",
+    "./oxlint/node": "./oxlint/node.json",
+    "./oxlint/worker": "./oxlint/worker.json",
+    "./oxlint/library": "./oxlint/library.json",
     "./oxfmt": "./oxfmt.json"
   },
   "files": [

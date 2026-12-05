@@ -1,0 +1,11 @@
+{
+  "extends": [
+    "./base.json"
+  ],
+  "env": {
+    "worker": true
+  },
+  "plugins": [
+    "typescript"
+  ]
+}
