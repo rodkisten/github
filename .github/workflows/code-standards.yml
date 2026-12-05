@@ -23,6 +23,6 @@ jobs:
         with:
           node-version: '24'
       - name: 📦 Install validation tools
-        run: npm install --no-save --package-lock=false oxlint oxfmt
+        run: npm install --no-save --package-lock=false oxlint oxfmt oxc-parser
       - name: 🧪 Validate policies
         run: node --test tests/*.test.mjs

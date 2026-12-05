@@ -8,11 +8,16 @@
     "./oxlint/node": "./oxlint/node.json",
     "./oxlint/worker": "./oxlint/worker.json",
     "./oxlint/library": "./oxlint/library.json",
-    "./oxfmt": "./oxfmt.json"
+    "./oxfmt": "./oxfmt.json",
+    "./architecture/function-budget": "./architecture/function-budget.mjs"
   },
   "files": [
     "oxlint",
     "oxfmt.json",
-    "README.md"
-  ]
+    "README.md",
+    "architecture"
+  ],
+  "dependencies": {
+    "oxc-parser": "0.161.0"
+  }
 }
