@@ -18,6 +18,11 @@ import {
 import { formatReport } from '../architecture/reporter.mjs';
 
 async function main() {
+  if (process.argv[2] === 'init') {
+    const { runInit } = await import('../init/command.mjs');
+    return runInit(process.argv.slice(3));
+  }
+
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
@@ -40,6 +45,7 @@ Rod Code Standards
 
 Usage:
   rod-standards [paths...] [options]
+  rod-standards init [--dry-run] [--preset PRESET]
 
 Options:
   --json                 Machine-readable JSON report

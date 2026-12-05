@@ -1,6 +1,6 @@
 {
   "name": "@rodkisten/code-standards",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "exports": {
     "./oxlint/base": "./oxlint/base.json",
@@ -26,7 +26,8 @@
     "README.md",
     "architecture",
     "bin",
-    "quality"
+    "quality",
+    "init"
   ],
   "dependencies": {
     "oxc-parser": "0.161.0"
