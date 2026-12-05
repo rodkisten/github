@@ -39,5 +39,15 @@ export function formatReport(report) {
       : '✕ Architecture checks failed',
   );
 
+  if (report.baseline) {
+    output.push(
+      '',
+      'Baseline',
+      `Known violations: ${report.baseline.known}`,
+      `New violations:   ${report.baseline.introduced}`,
+      `Resolved entries: ${report.baseline.resolved}`,
+    );
+  }
+
   return output.join('\n');
 }

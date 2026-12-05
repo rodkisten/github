@@ -11,7 +11,8 @@
     "./oxfmt": "./oxfmt.json",
     "./architecture/function-budget": "./architecture/function-budget.mjs",
     "./architecture/audit": "./architecture/audit.mjs",
-    "./architecture/component-exports": "./architecture/component-exports.mjs"
+    "./architecture/component-exports": "./architecture/component-exports.mjs",
+    "./architecture/baseline": "./architecture/baseline.mjs"
   },
   "files": [
     "oxlint",
