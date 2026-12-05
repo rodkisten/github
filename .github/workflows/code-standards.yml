@@ -1,0 +1,28 @@
+name: 🧬 Code Standards
+on:
+  push:
+    branches: [main]
+    paths: ['packages/code-standards/**', '.github/workflows/code-standards.yml']
+  pull_request:
+    paths: ['packages/code-standards/**', '.github/workflows/code-standards.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: standards-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/code-standards
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 📦 Install validation tools
+        run: npm install --no-save --package-lock=false oxlint oxfmt
+      - name: 🧪 Validate policies
+        run: node --test tests/*.test.mjs
