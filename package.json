@@ -40,5 +40,5 @@
   "engines": {
     "node": ">=24"
   },
-  "version": "1.52.3"
+  "version": "1.52.4"
 }
