@@ -101,7 +101,11 @@ export function compareFingerprints(keys, baseline) {
 }
 
 export function readBaseline(path) {
-  const data = JSON.parse(readFileSync(path, 'utf8'));
+  return parseBaseline(readFileSync(path, 'utf8'));
+}
+
+export function parseBaseline(content) {
+  const data = JSON.parse(content);
 
   if (
     data.schemaVersion !== 1 ||

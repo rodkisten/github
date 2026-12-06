@@ -12,7 +12,17 @@ import {
   saveBaseline,
 } from './lint-baseline.mjs';
 
+import { guardBaseline } from './lint-baseline-guard.mjs';
+
 export function runLint(args = []) {
+  if (args.includes('--guard-baseline')) {
+    if (args.length !== 2 || args[0] !== '--guard-baseline') {
+      throw new Error('Usage: lint --guard-baseline <git-ref>');
+    }
+
+    return guardBaseline(args[1]);
+  }
+
   if (args.length === 1 && ['--version', '-V'].includes(args[0])) {
     const result = spawnSync(
       resolveBinary('oxlint'),
@@ -33,6 +43,7 @@ export function runLint(args = []) {
 Rod Standards · Oxlint
 
   lint                    Check against baseline
+  lint --guard-baseline <git-ref>  Reject baseline growth
   lint --full             Ignore baseline
   lint --write-baseline   Create initial baseline
   lint --update-baseline  Remove resolved debt

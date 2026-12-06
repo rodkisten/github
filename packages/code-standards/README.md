@@ -131,3 +131,32 @@ Exit codes: 0 passed, 1 lint violations, 2 execution errors.
 The native type-aware engine is bundled as a dependency.
 Autofix never creates or updates the lint baseline.
 Dangerous fixes require explicit opt-in.
+
+### Baseline growth protection
+
+Run both commands in CI:
+
+    rod-standards lint --guard-baseline origin/main
+    rod-standards lint
+
+The guard compares fingerprint occurrence counts against
+a trusted Git reference.
+
+- Existing fingerprints may remain unchanged or decrease.
+- New fingerprints and increased counts are rejected.
+- Replacing old debt with new debt is rejected.
+- Invalid references and malformed baselines fail closed.
+- Initial baseline creation requires explicit approval.
+
+Exit codes:
+
+- 0: passed.
+- 1: baseline growth detected.
+- 2: execution or validation error.
+
+Fetch the trusted comparison commit before running the guard.
+Use the base commit SHA for pull requests and the previous
+commit SHA for pushes.
+
+The guard does not independently protect lint configuration,
+workflow changes or tool version changes.
