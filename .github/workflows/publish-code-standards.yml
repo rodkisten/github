@@ -58,6 +58,7 @@ jobs:
 
           if output="$(npm view "$package" version 2>&1)"; then
             echo "Version $version already published"
+            npm dist-tag add "$package" main
             exit 0
           fi
 
@@ -67,6 +68,7 @@ jobs:
           fi
 
           npm publish
+          npm dist-tag add "$package" main
 
       - name: 📝 Publication summary
         run: |
