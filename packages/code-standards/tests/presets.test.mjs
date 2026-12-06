@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -37,9 +37,12 @@ test('base rejects explicit any', () => {
   });
 });
 test('base rejects oversized files and functions', () => {
+  const { rules } = JSON.parse(readFileSync(join(root, 'oxlint/base.json'), 'utf8'));
+  const fileLimit = rules['eslint/max-lines'][1].max;
+  const functionLimit = rules['eslint/max-lines-per-function'][1].max;
   const cases = [
-    ['max-lines', Array.from({length: 301}, (_, i) => 'export const v' + i + ' = ' + i + ';').join('\n')],
-    ['max-lines-per-function', 'export function huge() {\nlet n = 0;\n' + 'n += 1;\n'.repeat(65) + 'return n;\n}'],
+    ['max-lines', Array.from({length: fileLimit + 1}, (_, i) => 'export const v' + i + ' = ' + i + ';').join('\n')],
+    ['max-lines-per-function', 'export function huge() {\nlet n = 0;\n' + 'n += 1;\n'.repeat(functionLimit + 1) + 'return n;\n}'],
   ];
   for (const [rule, source] of cases) {
     fixture('oversized.ts', source, file => {
