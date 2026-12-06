@@ -17,6 +17,8 @@ jobs:
           node-version: '24'
       - name: 📦 Install
         run: npm ci --no-audit --no-fund
+      - name: 📦 Install code standards dependencies
+        run: npm --prefix packages/code-standards install --no-audit --no-fund
       - name: 🔎 Typecheck
         run: npm run typecheck
       - name: 🧪 Vitest
