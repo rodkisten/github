@@ -1,359 +1,342 @@
-import { performance } from "node:perf_hooks";
-import { stripVTControlCharacters } from "node:util";
+import * as process from 'node:process';
+import { JsonAdapter, PlainAdapter } from './log-adapters.js';
+export { JsonAdapter, PlainAdapter, MemoryAdapter } from './log-adapters.js';
 
-export const isCI = Boolean(process.env.CI || process.env.GITHUB_ACTIONS);
-export const isGitHubActions = process.env.GITHUB_ACTIONS === "true";
+const IS_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
+const IS_TTY = Boolean(process.stdout.isTTY);
+const FORCE_COLOR = process.env.FORCE_COLOR !== '0';
 
-const hasNoColor = process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== "";
-const supportsColor =
-  !hasNoColor &&
-  process.env.FORCE_COLOR !== "0" &&
-  (Boolean(process.env.FORCE_COLOR) || Boolean(process.stdout.isTTY) || isGitHubActions);
+const ANSI = {
+  reset: '\x1b[0m',
+  bold: '\x1b[1m',
+  dim: '\x1b[2m',
+  italic: '\x1b[3m',
+  black: '\x1b[30m',
+  white: '\x1b[97m',
+  cyan: '\x1b[36m',
+  green: '\x1b[32m',
+  yellow: '\x1b[33m',
+  red: '\x1b[31m',
+  magenta: '\x1b[35m',
+  gray: '\x1b[90m',
+  bgCyan: '\x1b[46m',
+  bgGreen: '\x1b[42m',
+  bgYellow: '\x1b[43m',
+  bgRed: '\x1b[41m',
+  bgMagenta: '\x1b[45m',
+  bgBlue: '\x1b[44m',
+  bgGray: '\x1b[100m',
+} as const;
 
-const code = (open, close) => (str) =>
-  supportsColor ? `\x1b[${open}m${String(str)}\x1b[${close}m` : String(str);
+type StyleFn = (text: string) => string;
 
-export const ansi = {
-  reset: (str = "") => (supportsColor ? `\x1b[0m${String(str)}` : String(str)),
-  bold: code(1, 22),
-  dim: code(2, 22),
-  italic: code(3, 23),
-  black: code(30, 39),
-  red: code(31, 39),
-  green: code(32, 39),
-  yellow: code(33, 39),
-  blue: code(34, 39),
-  magenta: code(35, 39),
-  cyan: code(36, 39),
-  white: code(37, 39),
-  gray: code(90, 39),
-  bgRed: code(41, 49),
-  bgGreen: code(42, 49),
-  bgYellow: code(43, 49),
-  bgBlue: code(44, 49),
-  bgMagenta: code(45, 49),
-  bgCyan: code(46, 49),
-  bgWhite: code(47, 49),
+const paint = (codes: string): StyleFn =>
+  FORCE_COLOR ? (text: string) => `${codes}${text}${ANSI.reset}` : (text: string) => text;
+
+export const style = {
+  bold: paint(ANSI.bold),
+  dim: paint(ANSI.dim),
+  cyan: paint(ANSI.cyan),
+  green: paint(ANSI.green),
+  yellow: paint(ANSI.yellow),
+  red: paint(ANSI.red),
+  magenta: paint(ANSI.magenta),
+  gray: paint(ANSI.gray),
+  badgeVite: paint(`${ANSI.bgMagenta}${ANSI.white}${ANSI.bold}`),
+  badgeInfo: paint(`${ANSI.bgCyan}${ANSI.black}${ANSI.bold}`),
+  badgeStep: paint(`${ANSI.bgBlue}${ANSI.white}${ANSI.bold}`),
+  badgeSuccess: paint(`${ANSI.bgGreen}${ANSI.black}${ANSI.bold}`),
+  badgeWarn: paint(`${ANSI.bgYellow}${ANSI.black}${ANSI.bold}`),
+  badgeError: paint(`${ANSI.bgRed}${ANSI.white}${ANSI.bold}`),
+  badgeMuted: paint(`${ANSI.bgGray}${ANSI.white}${ANSI.bold}`),
 };
 
-export const badge = {
-  run: (label = "RUN") => ansi.bold(ansi.bgCyan(ansi.black(` ${label} `))),
-  pass: (label = "PASS") => ansi.bold(ansi.bgGreen(ansi.black(` ${label} `))),
-  warn: (label = "WARN") => ansi.bold(ansi.bgYellow(ansi.black(` ${label} `))),
-  fail: (label = "FAIL") => ansi.bold(ansi.bgRed(ansi.white(` ${label} `))),
-  info: (label = "INFO") => ansi.bold(ansi.bgBlue(ansi.white(` ${label} `))),
-  skip: (label = "SKIP") => ansi.bold(ansi.bgMagenta(ansi.white(` ${label} `))),
-  step: (label) => ansi.bold(ansi.bgWhite(ansi.black(` ${label} `))),
+function stripAnsi(str: string): string {
+  return str.replace(/\x1b\[[0-9;]*m/g, '');
+}
+
+function getTerminalWidth(): number {
+  const cols = process.stdout.columns;
+  if (typeof cols === 'number' && cols > 20) {
+    return Math.min(cols, 120);
+  }
+  return 80;
+}
+
+export function formatDuration(ms: number): string {
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(2)}s`;
+}
+
+function escapeGitHubCommandValue(value: string): string {
+  return value.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+}
+
+const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+
+export type LogEvent =
+  | { type: 'banner'; title: string; subtitle?: string | undefined; depth: number }
+  | { type: 'step:start'; title: string; depth: number }
+  | { type: 'step:complete'; title: string; depth: number; durationMs: number; success: boolean }
+  | { type: 'message'; level: 'info' | 'success' | 'warn' | 'error' | 'debug'; message: string; detail?: string | undefined; depth: number }
+  | { type: 'item'; key: string; value: string | number | boolean; depth: number };
+
+export interface LogAdapter {
+  event?(event: LogEvent): void;
+  transient?(line: string): void;
+  finishTransient?(line: string): void;
+  write(line: string): void;
+  group(title: string): void;
+  endGroup(): void;
+}
+
+export const defaultLogAdapter: LogAdapter = {
+  transient: (line) => { process.stdout.write(line); },
+  finishTransient: (line) => { process.stdout.write(line); },
+  write: (line) => { process.stdout.write(`${line}\n`); },
+  group: (title) => { process.stdout.write(`::group::${escapeGitHubCommandValue(title)}\n`); },
+  endGroup: () => { process.stdout.write('::endgroup::\n'); },
 };
 
-function formatDuration(ms) {
-  return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(2)}s`;
+export type LogTheme = typeof style;
+
+export const plainTheme: LogTheme = Object.fromEntries(
+  Object.keys(style).map((key) => [key, (text: string) => text])
+) as LogTheme;
+
+export function resolveLogTheme(name = process.env.ROD_LOG_THEME): LogTheme {
+  return name === 'plain' || name === 'monochrome' ? plainTheme : style;
 }
 
-function stripAnsi(str) {
-  return stripVTControlCharacters(String(str));
-}
+export class Logger {
+  constructor(
+    private adapter: LogAdapter = defaultLogAdapter,
+    private theme: LogTheme = style
+  ) {}
 
-function escapeGitHubCommandValue(value) {
-  return String(value).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-}
-
-function fitToTerminal(text, reserve = 6) {
-  const cols = process.stdout.columns || 100;
-  const maxWidth = Math.max(24, cols - reserve);
-  if (stripAnsi(text).length <= maxWidth) return text;
-
-  const plain = stripAnsi(text);
-  return `${plain.slice(0, maxWidth - 1)}…`;
-}
-
-const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-
-class LocalSpinner {
-  constructor(text, startTime = performance.now()) {
-    this.text = text;
-    this.frame = 0;
-    this.startTime = startTime;
-    this.timer = null;
-    this.active = Boolean(process.stdout.isTTY && !isCI);
+  configure(options: { adapter?: LogAdapter; theme?: Partial<LogTheme> }): void {
+    if (options.adapter) this.adapter = options.adapter;
+    if (options.theme) this.theme = { ...this.theme, ...options.theme };
   }
 
-  start() {
-    if (!this.active) return this;
-    this.render();
-    this.timer = setInterval(() => {
-      this.frame = (this.frame + 1) % SPINNER_FRAMES.length;
-      this.render();
-    }, 80);
-    this.timer.unref?.();
-    return this;
+  private depth = 0;
+  private counts = { passed: 0, failed: 0 };
+
+  resetStats(): void {
+    this.counts = { passed: 0, failed: 0 };
   }
 
-  update(newText) {
-    this.text = newText;
-    if (this.active) this.render();
+  getStats() {
+    return { ...this.counts, total: this.counts.passed + this.counts.failed };
   }
 
-  render() {
-    if (!this.active) return;
-    const icon = ansi.cyan(SPINNER_FRAMES[this.frame]);
-    const elapsed = `(${formatDuration(performance.now() - this.startTime)})`;
-    const body = fitToTerminal(this.text, elapsed.length + 6);
-    process.stdout.write(`\r\x1b[2K  ${icon} ${body} ${ansi.dim(elapsed)}`);
+  private getIndent(isLast = false): string {
+    if (this.depth <= 0) return '';
+    const parentGuides = this.theme.gray('│  ').repeat(Math.max(0, this.depth - 1));
+    const branch = this.theme.gray(isLast ? '└─ ' : '├─ ');
+    return `${parentGuides}${branch}`;
   }
 
-  clearLine() {
-    if (this.active) process.stdout.write("\r\x1b[2K");
+  private getContinuationIndent(): string {
+    if (this.depth <= 0) return '  ';
+    return this.theme.gray('│  ').repeat(this.depth);
   }
 
-  stop(finalLine) {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-    this.clearLine();
-    if (finalLine) process.stdout.write(`${finalLine}\n`);
-  }
-}
-
-export class AgentReporter {
-  constructor(title = "AGENT", subtitle = "") {
-    this.title = title;
-    this.subtitle = subtitle;
-    this.startTime = performance.now();
-    this.stepStartStack = [];
-    this.activeSpinner = null;
+  private write(line: string): void {
+    this.adapter.write(line);
   }
 
-  _elapsedTag() {
-    const ref =
-      this.stepStartStack.length > 0
-        ? this.stepStartStack[this.stepStartStack.length - 1]
-        : this.startTime;
-    return ` ${ansi.dim(`(${formatDuration(performance.now() - ref)})`)}`;
-  }
+  banner(title: string, subtitle?: string): void {
+    this.adapter.event?.({ type: 'banner', title, subtitle, depth: this.depth });
+    const badge = this.theme.badgeVite(` ⚡ ${title.toUpperCase()} `);
+    const meta = subtitle ? ` ${this.theme.dim(subtitle)}` : '';
 
-  banner() {
-    const tag = badge.run(this.title);
-    const sub = this.subtitle ? ` ${ansi.dim("·")} ${ansi.cyan(this.subtitle)}` : "";
-    const mode = isGitHubActions
-      ? ansi.dim("[GitHub Actions CI]")
-      : isCI
-        ? ansi.dim("[CI]")
-        : ansi.dim("[Interactive TTY]");
-    this._writeLine(`\n${tag}${sub} ${mode}\n`);
-  }
-
-  _writeLine(line) {
-    if (this.activeSpinner) this.activeSpinner.clearLine();
-    process.stdout.write(`${line}\n`);
-    if (this.activeSpinner) this.activeSpinner.render();
-  }
-
-  pass(title, detail = "") {
-    const suffix = detail ? ` ${ansi.dim("→")} ${ansi.dim(detail)}` : "";
-    this._writeLine(`  ${badge.pass()} ${ansi.bold(title)}${suffix}${this._elapsedTag()}`);
-  }
-
-  info(title, detail = "") {
-    const suffix = detail ? ` ${ansi.dim("·")} ${ansi.gray(detail)}` : "";
-    this._writeLine(`  ${badge.info()} ${title}${suffix}${this._elapsedTag()}`);
-  }
-
-  skip(title, reason = "") {
-    const suffix = reason ? ` ${ansi.dim(`(${reason})`)}` : "";
-    this._writeLine(`  ${badge.skip()} ${ansi.dim(title)}${suffix}${this._elapsedTag()}`);
-  }
-
-  warn(title, detail = "") {
-    const suffix = detail ? ` ${ansi.dim("→")} ${ansi.yellow(detail)}` : "";
-    this._writeLine(`  ${badge.warn()} ${ansi.yellow(title)}${suffix}${this._elapsedTag()}`);
-    if (isGitHubActions) {
-      const msg = escapeGitHubCommandValue(`${title}${detail ? ` - ${detail}` : ""}`);
-      process.stdout.write(`::warning::${msg}\n`);
-    }
-  }
-
-  fail(title, detail = "") {
-    const suffix = detail ? ` ${ansi.dim("→")} ${ansi.red(detail)}` : "";
-    this._writeLine(
-      `  ${badge.fail()} ${ansi.red(ansi.bold(title))}${suffix}${this._elapsedTag()}`,
-    );
-    if (isGitHubActions) {
-      const msg = escapeGitHubCommandValue(`${title}${detail ? ` - ${detail}` : ""}`);
-      process.stdout.write(`::error::${msg}\n`);
-    }
-  }
-
-  kvTable(rows) {
-    if (!rows || typeof rows !== "object") return;
-    const entries = Array.isArray(rows) ? rows : Object.entries(rows);
-    if (!entries.length) return;
-    const maxKeyLen = Math.max(...entries.map(([k]) => String(k).length));
-    for (const [key, value] of entries) {
-      this._writeLine(
-        `    ${ansi.dim(String(key).padEnd(maxKeyLen))}  ${ansi.cyan(String(value ?? ""))}`,
-      );
-    }
-  }
-
-  async step(label, fn) {
-    const stepStart = performance.now();
-    const isRootStep = this.stepStartStack.length === 0;
-    const useGitHubGroup = isGitHubActions && isRootStep;
-    this.stepStartStack.push(stepStart);
-
-    if (useGitHubGroup) {
-      process.stdout.write(`::group::${escapeGitHubCommandValue(stripAnsi(label))}\n`);
-    } else if (!isCI && process.stdout.isTTY && isRootStep) {
-      this.activeSpinner = new LocalSpinner(ansi.bold(label), stepStart).start();
-    } else {
-      this._writeLine(`${badge.step("STEP")} ${ansi.bold(label)}`);
-    }
-
-    const ctx = {
-      status: (msg) => {
-        if (this.activeSpinner) {
-          this.activeSpinner.update(`${ansi.bold(label)} ${ansi.dim("·")} ${ansi.cyan(msg)}`);
-        } else {
-          this.info(msg);
-        }
-      },
-      pass: (t, d) => this.pass(t, d),
-      info: (t, d) => this.info(t, d),
-      warn: (t, d) => this.warn(t, d),
-      skip: (t, d) => this.skip(t, d),
-      fail: (t, d) => this.fail(t, d),
-      table: (rows) => this.kvTable(rows),
-    };
-
-    try {
-      const result = await fn(ctx);
-      const duration = ansi.dim(`(${formatDuration(performance.now() - stepStart)})`);
-
-      if (this.activeSpinner && isRootStep) {
-        this.activeSpinner.stop(`${badge.pass("DONE")} ${ansi.bold(label)} ${duration}`);
-        this.activeSpinner = null;
-      } else {
-        this._writeLine(`  ${badge.pass("DONE")} ${ansi.bold(label)} ${duration}`);
-      }
-
-      return result;
-    } catch (err) {
-      const duration = ansi.dim(`(${formatDuration(performance.now() - stepStart)})`);
-      const errMsg = err instanceof Error ? err.message : String(err);
-
-      if (this.activeSpinner && isRootStep) {
-        this.activeSpinner.stop(`${badge.fail("FAIL")} ${ansi.bold(label)} ${duration}`);
-        this.activeSpinner = null;
-      } else {
-        this._writeLine(`  ${badge.fail("FAIL")} ${ansi.bold(label)} ${duration}`);
-      }
-
-      if (isGitHubActions) {
-        process.stdout.write(`::error::${escapeGitHubCommandValue(errMsg)}\n`);
-      }
-      throw err;
-    } finally {
-      this.stepStartStack.pop();
-      if (useGitHubGroup) {
-        process.stdout.write("::endgroup::\n");
-      }
-    }
-  }
-
-  summary(statusOrMetrics = "success", maybeMetrics = {}) {
-    const isStatusStr = typeof statusOrMetrics === "string";
-    const status = isStatusStr ? statusOrMetrics : "success";
-    const metrics = isStatusStr ? maybeMetrics : statusOrMetrics;
-
-    const total = formatDuration(performance.now() - this.startTime);
-    const header =
-      status === "success"
-        ? badge.pass("SUCCESS")
-        : status === "warn"
-          ? badge.warn("COMPLETED WITH WARNINGS")
-          : badge.fail("FAILED");
-
-    this._writeLine(`\n\n${header} ${ansi.dim("in")} ${ansi.bold(total)}`);
-    this.kvTable(metrics);
-    process.stdout.write("\n");
-  }
-
-  cmdBlock(cmd, args = [], { maxLines = 3, width = 64 } = {}) {
-    const formatArg = (arg) => {
-      const str = String(arg ?? "");
-      return /[\s"'$`\\]/.test(str) ? JSON.stringify(str) : str;
-    };
-    const tokens = [String(cmd), ...args.map(formatArg)];
-
-    if (isGitHubActions) {
-      const fullCommand = tokens.join(" ");
-      const previewLimit = Math.max(24, width);
-
-      if (fullCommand.length <= previewLimit) {
-        this._writeLine(`\n  ${ansi.dim("→")} ${badge.run("RUN")} ${ansi.cyan(fullCommand)}`);
-        return;
-      }
-
-      const preview = `${fullCommand.slice(0, previewLimit - 1)}…`;
-      const groupTitle = escapeGitHubCommandValue(`→ RUN ${preview}`);
-      process.stdout.write(`\n::group::${groupTitle}\n`);
-      this._writeLine(`  ${ansi.dim("→")} ${badge.run("RUN")} ${ansi.cyan(fullCommand)}`);
-      process.stdout.write("::endgroup::\n");
+    if (IS_GITHUB_ACTIONS) {
+      this.write(`\n  ${this.theme.dim('→')} ${badge}${meta}`);
       return;
     }
 
-    const lineWidth = Math.max(40, Math.min(process.stdout.columns || width, 88) - 4);
-    const divider = `  ${ansi.dim(ansi.gray("·".repeat(lineWidth)))}`;
-    const tag = badge.run("RUN");
-    const padIndent = "       ";
+    const width = getTerminalWidth();
+    const line = this.theme.magenta('═'.repeat(width));
 
-    const lines = [];
-    let currentLine = "";
+    this.write('');
+    this.write(line);
+    this.write(`${badge}${meta}`);
+    this.write(line);
+  }
 
-    for (let i = 0; i < tokens.length; i++) {
-      const token = tokens[i];
-      const prefix = lines.length === 0 ? "" : padIndent;
-      const available = lineWidth - (lines.length === 0 ? 6 : padIndent.length);
+  divider(label?: string, char = '─'): void {
+    const width = getTerminalWidth();
+    const indentOffset = this.depth * 3;
+    const availableWidth = Math.max(10, width - indentOffset);
+    const prefix = this.depth > 0 ? this.theme.gray('│  ').repeat(this.depth) : '';
 
-      const candidate = currentLine ? `${currentLine} ${token}` : token;
+    if (!label) {
+      this.write(`${prefix}${this.theme.gray(char.repeat(availableWidth))}`);
+      return;
+    }
 
-      if (candidate.length <= available) {
-        currentLine = candidate;
-      } else {
-        if (lines.length === maxLines - 1) {
-          const remaining = tokens.length - i;
-          const suffix = ` … (+${remaining} arg${remaining > 1 ? "s" : ""})`;
-          const base = currentLine || token;
-          const trimmed = base.slice(0, Math.max(10, available - suffix.length));
-          lines.push(`${prefix}${ansi.cyan(trimmed)}${ansi.dim(suffix)}`);
-          currentLine = "";
-          break;
-        }
+    const cleanLabel = ` ${label} `;
+    const labelLen = stripAnsi(cleanLabel).length;
+    const remaining = Math.max(4, availableWidth - labelLen);
+    const leftLen = 2;
+    const rightLen = Math.max(2, remaining - leftLen);
 
-        if (currentLine) {
-          lines.push(`${prefix}${ansi.cyan(currentLine)}`);
-          currentLine = token.length > available ? `${token.slice(0, available - 1)}…` : token;
-        } else {
-          lines.push(`${prefix}${ansi.cyan(`${token.slice(0, available - 1)}…`)}`);
-          currentLine = "";
-        }
+    const line = `${this.theme.gray(char.repeat(leftLen))}${this.theme.cyan(this.theme.bold(cleanLabel))}${this.theme.gray(char.repeat(rightLen))}`;
+    this.write(`${prefix}${line}`);
+  }
+
+  info(message: string, detail?: string): void {
+    this.adapter.event?.({ type: 'message', level: 'info', message, detail, depth: this.depth });
+    const badge = this.depth === 0 ? `${this.theme.badgeInfo(' INFO ')} ` : '';
+    const extra = detail ? ` ${this.theme.dim(detail)}` : '';
+    this.write(`${this.getIndent()}${badge}${message}${extra}`);
+  }
+
+  success(message: string, detail?: string): void {
+    this.adapter.event?.({ type: 'message', level: 'success', message, detail, depth: this.depth });
+    const badge = this.depth === 0 ? `${this.theme.badgeSuccess(' DONE ')} ` : `${this.theme.green('✔')} `;
+    const extra = detail ? ` ${this.theme.dim(detail)}` : '';
+    this.write(`${this.getIndent(true)}${badge}${this.theme.green(message)}${extra}`);
+  }
+
+  warn(message: string, title?: string): void {
+    this.adapter.event?.({ type: 'message', level: 'warn', message, detail: title, depth: this.depth });
+    if (IS_GITHUB_ACTIONS) {
+      const titleProp = title ? ` title=${escapeGitHubCommandValue(title)}` : '';
+      this.write(`::warning${titleProp}::${escapeGitHubCommandValue(message)}`);
+      return;
+    }
+    const badge = `${this.theme.badgeWarn(' WARN ')} `;
+    this.write(`${this.getIndent()}${badge}${this.theme.yellow(message)}`);
+  }
+
+  error(message: string, title?: string): void {
+    this.adapter.event?.({ type: 'message', level: 'error', message, detail: title, depth: this.depth });
+    if (IS_GITHUB_ACTIONS) {
+      const titleProp = title ? ` title=${escapeGitHubCommandValue(title)}` : '';
+      this.write(`::error${titleProp}::${escapeGitHubCommandValue(message)}`);
+      return;
+    }
+    const badge = `${this.theme.badgeError(' FAIL ')} `;
+    this.write(`${this.getIndent(true)}${badge}${this.theme.red(message)}`);
+  }
+
+  debug(message: string): void {
+    this.adapter.event?.({ type: 'message', level: 'debug', message, depth: this.depth });
+    if (IS_GITHUB_ACTIONS) {
+      this.write(`::debug::${escapeGitHubCommandValue(message)}`);
+      return;
+    }
+    if (process.env.RUNNER_DEBUG === '1' || process.env.DEBUG) {
+      this.write(`${this.getContinuationIndent()}${this.theme.badgeMuted(' DEBUG ')} ${this.theme.dim(message)}`);
+    }
+  }
+
+  item(key: string, value: string | number | boolean, isLast = false): void {
+    this.adapter.event?.({ type: 'item', key, value, depth: this.depth });
+    const formattedValue =
+      typeof value === 'boolean'
+        ? value
+          ? this.theme.green('true')
+          : this.theme.gray('false')
+        : this.theme.cyan(String(value));
+
+    this.write(`${this.getIndent(isLast)}${this.theme.dim(`${key}:`)} ${formattedValue}`);
+  }
+
+  async step<T>(title: string, fn: () => Promise<T> | T, options?: { group?: boolean; isSuccess?: (result: T) => boolean }): Promise<T> {
+    const start = performance.now();
+    this.adapter.event?.({ type: 'step:start', title, depth: this.depth });
+    const useGitHubGroup = IS_GITHUB_ACTIONS && this.depth === 0 && (options?.group ?? true);
+
+    if (useGitHubGroup) {
+      this.adapter.group(title);
+    }
+
+    if (this.depth === 0) {
+      if (!IS_GITHUB_ACTIONS) {
+        this.divider(title);
+      }
+    } else {
+      this.write(`${this.getIndent()}${this.theme.badgeStep(' STEP ')} ${this.theme.bold(title)}`);
+    }
+
+    const depth = this.depth;
+    this.depth++;
+    let succeeded = false;
+    try {
+      const result = await fn();
+      succeeded = options?.isSuccess?.(result) ?? true;
+      return result;
+    } finally {
+      this.depth = depth;
+      const durationMs = performance.now() - start;
+      const elapsed = formatDuration(durationMs);
+      this.counts[succeeded ? 'passed' : 'failed']++;
+      try {
+        this.adapter.event?.({ type: 'step:complete', title, depth, durationMs, success: succeeded });
+        const badge = succeeded
+          ? depth === 0 ? this.theme.badgeSuccess(' PASS ') : this.theme.green('✔')
+          : this.theme.badgeError(' FAIL ');
+        const label = succeeded ? this.theme.bold(title) : this.theme.red(title);
+        this.write(`${this.getIndent(true)}${badge} ${label} ${this.theme.dim(`(${elapsed})`)}`);
+      } finally {
+        if (useGitHubGroup) this.adapter.endGroup();
+      }
+    }
+  }
+
+  async spin<T>(label: string, fn: () => Promise<T>): Promise<T> {
+    const start = performance.now();
+    const indent = this.getIndent();
+
+    if (!IS_TTY || IS_GITHUB_ACTIONS || !this.adapter.transient || !this.adapter.finishTransient) {
+      this.write(`${indent}${this.theme.cyan('◌')} ${label}${this.theme.dim('...')}`);
+      try {
+        const result = await fn();
+        const elapsed = formatDuration(performance.now() - start);
+        this.write(`${indent}${this.theme.green('●')} ${label} ${this.theme.dim(`(${elapsed})`)}`);
+        return result;
+      } catch (error) {
+        const elapsed = formatDuration(performance.now() - start);
+        this.write(`${indent}${this.theme.red('✖')} ${label} ${this.theme.dim(`(${elapsed})`)}`);
+        throw error;
       }
     }
 
-    if (currentLine && lines.length < maxLines) {
-      const prefix = lines.length === 0 ? "" : padIndent;
-      lines.push(`${prefix}${ansi.cyan(currentLine)}`);
-    }
+    let frameIndex = 0;
+    const timer = setInterval(() => {
+      const frame = this.theme.cyan(SPINNER_FRAMES[frameIndex % SPINNER_FRAMES.length]);
+      const elapsed = this.theme.dim(formatDuration(performance.now() - start));
+      this.adapter.transient?.(`\r\x1b[2K${indent}${frame} ${label} ${elapsed}`);
+      frameIndex++;
+    }, 80);
 
-    this._writeLine(divider);
-    this._writeLine(`  ${tag} ${lines[0] || ansi.cyan(String(cmd))}`);
-    for (let i = 1; i < lines.length; i++) {
-      this._writeLine(`  ${lines[i]}`);
+    try {
+      const result = await fn();
+      clearInterval(timer);
+      const elapsed = this.theme.dim(`(${formatDuration(performance.now() - start)})`);
+      this.adapter.finishTransient?.(`\r\x1b[2K${indent}${this.theme.green('✔')} ${label} ${elapsed}\n`);
+      return result;
+    } catch (error) {
+      clearInterval(timer);
+      const elapsed = this.theme.dim(`(${formatDuration(performance.now() - start)})`);
+      this.adapter.finishTransient?.(`\r\x1b[2K${indent}${this.theme.red('✖')} ${label} ${elapsed}\n`);
+      throw error;
     }
-    this._writeLine(divider);
   }
 }
 
-export const defaultLogger = new AgentReporter("EXEC");
+export function resolveLogAdapter(mode = process.env.ROD_LOG_FORMAT): LogAdapter {
+  switch (mode) {
+    case 'json':
+      return new JsonAdapter();
+    case 'plain':
+      return new PlainAdapter();
+    default:
+      return defaultLogAdapter;
+  }
+}
+
+export const logger = new Logger(resolveLogAdapter(), resolveLogTheme());
