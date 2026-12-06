@@ -36,7 +36,9 @@ export default defineConfig({
   sourcemap: true, // Gera .js.map ao lado de cada bundle
 
   // Empacota TODAS as dependências externas automaticamente (ignora builtins node:*)
-  noExternal: [/.*/],
+  deps: {
+    alwaysBundle: [/.*/],
+  },
 
   // Executa cópia e ajuste dos manifestos em paralelo
   async onSuccess() {
