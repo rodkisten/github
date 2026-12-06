@@ -178,34 +178,58 @@ def normalize_release_age(content):
 
         result.append(line)
 
+    if not found:
+        entry = "  - '@rodkisten/code-standards'\n"
+
+        for index, line in enumerate(result):
+            if line.rstrip() == "minimumReleaseAgeExclude:":
+                result.insert(index + 1, entry)
+                found = True
+                break
+
+        if not found:
+            content = "".join(result)
+
+            return (
+                (content.rstrip("\n") + "\n\n" if content.strip() else "")
+                + "minimumReleaseAgeExclude:\n"
+                + entry
+            )
+
     return "".join(result)
 
 
 def configure_release_age(root):
     path = root / "pnpm-workspace.yaml"
 
-    if not path.exists():
-        return False
+    tracked = subprocess.run(
+        ["git", "cat-file", "-e", "HEAD:pnpm-workspace.yaml"],
+        cwd=root,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    ).returncode == 0
 
-    original = run(
-        ["git", "show", "HEAD:pnpm-workspace.yaml"],
-        root,
-    ) + "\n"
+    original = (
+        run(["git", "show", "HEAD:pnpm-workspace.yaml"], root) + "\n"
+        if tracked else ""
+    )
 
     expected = normalize_release_age(original)
-    current = normalize_release_age(path.read_text())
 
-    if current != expected:
-        raise RuntimeError(
-            "Unexpected workspace configuration changes"
-        )
+    if path.exists():
+        current = normalize_release_age(path.read_text())
 
-    if path.read_text() != expected:
+        if current.strip() != expected.strip():
+            raise RuntimeError(
+                "Unexpected workspace configuration changes:\n"
+                + current
+            )
+
+    if not path.exists() or path.read_text() != expected:
         path.write_text(expected)
 
-    if expected != original:
         print(
-            "  🔐 Normalized internal package release-age exception",
+            "  🔐 Configured internal package release-age exception",
             flush=True,
         )
 
@@ -265,6 +289,28 @@ def validate(root):
         if name in scripts:
             print(f"  🧪 {name}", flush=True)
             run(["pnpm", "run", name], root)
+
+
+def changed_files(root):
+    def paths(*args):
+        result = subprocess.run(
+            ["git", *args],
+            cwd=root,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+        return {
+            os.fsdecode(path)
+            for path in result.stdout.split(b"\x00")
+            if path
+        }
+
+    return (
+        paths("diff", "--name-only", "-z", "HEAD")
+        | paths("ls-files", "--others", "--exclude-standard", "-z")
+    )
 
 
 def distribute(repo, version, apply, validate_only=False):
@@ -366,10 +412,7 @@ def distribute(repo, version, apply, validate_only=False):
             if configure_release_age(root):
                 allowed.add("pnpm-workspace.yaml")
 
-            changed = set(run(
-                ["git", "diff", "--name-only"],
-                root,
-            ).splitlines())
+            changed = changed_files(root)
 
             if not changed:
                 return "up-to-date"
@@ -389,10 +432,7 @@ def distribute(repo, version, apply, validate_only=False):
 
             run(["git", "diff", "--check"], root)
 
-            changed = set(run(
-                ["git", "diff", "--name-only"],
-                root,
-            ).splitlines())
+            changed = changed_files(root)
 
             unexpected = changed - allowed
 
