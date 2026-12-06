@@ -35,6 +35,8 @@ runs:
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
+        registry-url: https://npm.pkg.github.com
+        scope: "@rodkisten"
         cache: ${{ inputs.cache == 'true' && 'pnpm' || '' }}
         cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
     - name: Install frozen dependencies
@@ -42,6 +44,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
+        NODE_AUTH_TOKEN: ${{ github.token }}
         IGNORE_SCRIPTS: ${{ inputs.ignore-scripts }}
       run: |
         set -euo pipefail

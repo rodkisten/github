@@ -48,6 +48,7 @@ on:
         required: false
 
 permissions:
+  packages: read
   contents: read
   pull-requests: read
   issues: read
@@ -133,7 +134,7 @@ jobs:
           message: |
             ${{ steps.formatted.outputs.suggested-commit }}
 
-            Co-authored-by: Rodolfo da Costa Clemente <rodolfocostaclemente@gmail.com>
+            Co-authored-by: Rod Costa <rodolfocostaclemente@gmail.com>
           files-path: ${{ runner.temp }}/rod-format-commit.json
           author-name: ${{ steps.app.outputs.app-slug }}[bot]
           author-email: ${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com
