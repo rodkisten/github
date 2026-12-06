@@ -6,7 +6,7 @@
     "eslint/max-lines": [
       "error",
       {
-        "max": 300,
+        "max": 500,
         "skipBlankLines": true,
         "skipComments": true
       }
@@ -14,18 +14,18 @@
     "eslint/max-lines-per-function": [
       "error",
       {
-        "max": 60,
+        "max": 100,
         "skipBlankLines": true,
         "skipComments": true
       }
     ],
     "eslint/complexity": [
       "error",
-      10
+      15
     ],
     "eslint/max-depth": [
       "error",
-      4
+      6
     ],
     "typescript/no-explicit-any": "error"
   },
