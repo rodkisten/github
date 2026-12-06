@@ -1,0 +1,509 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+PACKAGE = "@rodkisten/code-standards"
+REGISTRY = "https://npm.pkg.github.com"
+
+ENV = {
+    **os.environ,
+    "GIT_PAGER": "cat",
+    "GH_PAGER": "cat",
+    "NO_COLOR": "1",
+    "CI": "true",
+}
+
+STATE = Path.home() / ".local/state/code-standards/distribution"
+STATE.mkdir(parents=True, exist_ok=True)
+
+
+def run(args, cwd=None):
+    result = subprocess.run(
+        args,
+        cwd=cwd,
+        env=ENV,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+
+    if result.returncode:
+        raise RuntimeError(
+            f"{' '.join(args[:3])}: "
+            f"exit {result.returncode}\n"
+            + "\n".join(result.stdout.splitlines()[-25:])
+        )
+
+    return result.stdout.strip()
+
+
+def manifests(root):
+    paths = run(
+        ["git", "ls-files", "-z"],
+        root,
+    ).split("\0")
+
+    for name in paths:
+        if Path(name).name != "package.json":
+            continue
+
+        path = root / name
+        data = json.loads(path.read_text())
+
+        for section in (
+            "dependencies",
+            "devDependencies",
+            "optionalDependencies",
+        ):
+            if PACKAGE in data.get(section, {}):
+                yield path, section, data[section][PACKAGE]
+
+
+def canonical_remote(remote):
+    remote = remote.strip()
+
+    for prefix in (
+        "https://github.com/",
+        "git@github.com:",
+    ):
+        if remote.startswith(prefix):
+            remote = remote[len(prefix):]
+            break
+
+    return remote.rstrip("/").removesuffix(".git").lower()
+
+
+def discover(root):
+    seen = set()
+    for repo in sorted(root.iterdir()):
+        if not repo.is_dir():
+            continue
+        if not (repo / ".git").exists():
+            continue
+
+        if repo.name == "github":
+            continue
+
+        try:
+            remote = run(
+                ["git", "remote", "get-url", "origin"],
+                repo,
+            )
+
+            if not (
+                remote.startswith("https://github.com/rodkisten/")
+                or remote.startswith("git@github.com:rodkisten/")
+            ):
+                continue
+
+            run(["git", "fetch", "origin", "main"], repo)
+
+            paths = run(
+                ["git", "ls-tree", "-r", "--name-only", "origin/main"],
+                repo,
+            ).splitlines()
+
+            found = False
+
+            for path in paths:
+                if Path(path).name != "package.json":
+                    continue
+
+                data = json.loads(run(
+                    ["git", "show", f"origin/main:{path}"],
+                    repo,
+                ))
+
+                if any(
+                    PACKAGE in data.get(section, {})
+                    for section in (
+                        "dependencies",
+                        "devDependencies",
+                        "optionalDependencies",
+                    )
+                ):
+                    found = True
+                    break
+
+            if found:
+                identity = canonical_remote(remote)
+
+                if identity in seen:
+                    print(
+                        f"  Skip duplicate: {repo.name} ({identity})",
+                        flush=True,
+                    )
+                    continue
+
+                seen.add(identity)
+                yield repo
+
+        except Exception as error:
+            print(f"⚠️ Discovery: {repo.name}: {error}", flush=True)
+
+
+def normalize_release_age(content):
+    import re
+
+    pattern = (
+        r"(?m)^([ \t]*-[ \t]*)"
+        r"(['\"])@rodkisten/code-standards"
+        r"(?:@[^'\"\n]+)?\2[ \t]*$"
+    )
+
+    lines = content.splitlines(keepends=True)
+    inside = False
+    found = False
+    result = []
+
+    for line in lines:
+        if line.rstrip() == "minimumReleaseAgeExclude:":
+            inside = True
+            result.append(line)
+            continue
+
+        if line.strip() and not line[0].isspace():
+            inside = False
+
+        if inside and re.fullmatch(pattern, line.rstrip("\n")):
+            if not found:
+                result.append("  - '@rodkisten/code-standards'\n")
+                found = True
+            continue
+
+        result.append(line)
+
+    return "".join(result)
+
+
+def configure_release_age(root):
+    path = root / "pnpm-workspace.yaml"
+
+    if not path.exists():
+        return False
+
+    original = run(
+        ["git", "show", "HEAD:pnpm-workspace.yaml"],
+        root,
+    ) + "\n"
+
+    expected = normalize_release_age(original)
+    current = normalize_release_age(path.read_text())
+
+    if current != expected:
+        raise RuntimeError(
+            "Unexpected workspace configuration changes"
+        )
+
+    if path.read_text() != expected:
+        path.write_text(expected)
+
+    if expected != original:
+        print(
+            "  🔐 Normalized internal package release-age exception",
+            flush=True,
+        )
+
+    return True
+
+
+def restore_generated_files(root):
+    generated = {
+        f"{agent}/skills/.gitignore"
+        for agent in (
+            ".agent",
+            ".agents",
+            ".claude",
+            ".cursor",
+            ".gemini",
+            ".github",
+        )
+    }
+
+    changed = set(run(
+        ["git", "diff", "--name-only"],
+        root,
+    ).splitlines())
+
+    restore = sorted(changed & generated)
+
+    if restore:
+        run(["git", "restore", "--", *restore], root)
+        print(
+            f"  🧹 Restored {len(restore)} generated files",
+            flush=True,
+        )
+
+    if "pnpm-workspace.yaml" in changed:
+        diff = run(
+            ["git", "diff", "--", "pnpm-workspace.yaml"],
+            root,
+        )
+        print(
+            "  🔍 Workspace configuration diff:\n" + diff,
+            flush=True,
+        )
+
+
+def validate(root):
+    data = json.loads((root / "package.json").read_text())
+    scripts = data.get("scripts", {})
+
+    if "check" in scripts:
+        run(["pnpm", "run", "check"], root)
+        return
+
+    if "typecheck" not in scripts:
+        raise RuntimeError("No root check or typecheck script")
+
+    for name in ("lint", "typecheck", "test"):
+        if name in scripts:
+            print(f"  🧪 {name}", flush=True)
+            run(["pnpm", "run", name], root)
+
+
+def distribute(repo, version, apply, validate_only=False):
+    print(f"\n=== 📦 {repo.name} ===", flush=True)
+
+    head = run(["git", "rev-parse", "origin/main"], repo)
+
+    with tempfile.TemporaryDirectory(
+        prefix=f"standards-{repo.name}-"
+    ) as directory:
+        root = Path(directory) / "checkout"
+
+        run(
+            ["git", "worktree", "add", "--detach", str(root), head],
+            repo,
+        )
+
+        try:
+            consumers = list(manifests(root))
+
+            if not consumers:
+                return "skipped"
+
+            for path, section, previous in consumers:
+                print(
+                    f"  {path.relative_to(root)}: {previous} → main",
+                    flush=True,
+                )
+
+            if not apply and not validate_only:
+                return "planned"
+
+            if not (root / "pnpm-lock.yaml").exists():
+                raise RuntimeError("Unsupported package manager")
+
+            for path, section, previous in consumers:
+                data = json.loads(path.read_text())
+                data[section][PACKAGE] = version
+
+                path.write_text(
+                    json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+                )
+
+            configure_release_age(root)
+
+            print(f"  📦 Resolving exact version {version}", flush=True)
+
+            run(
+                ["pnpm", "install", "--no-frozen-lockfile"],
+                root,
+            )
+
+            for path, section, previous in consumers:
+                data = json.loads(path.read_text())
+                data[section][PACKAGE] = "main"
+
+                path.write_text(
+                    json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+                )
+
+            print("  🔒 Synchronizing main specifier", flush=True)
+
+            run(
+                ["pnpm", "install", "--no-frozen-lockfile"],
+                root,
+            )
+
+            run(["pnpm", "install", "--frozen-lockfile"], root)
+
+            for path, section, previous in consumers:
+                data = json.loads(path.read_text())
+
+                if data[section][PACKAGE] != "main":
+                    raise RuntimeError(
+                        f"Unexpected dependency specifier: {path}"
+                    )
+
+                installed = path.parent / "node_modules" / PACKAGE / "package.json"
+
+                if not installed.exists():
+                    raise RuntimeError(f"Package not installed: {path}")
+
+                resolved = json.loads(installed.read_text())["version"]
+
+                if resolved != version:
+                    raise RuntimeError(
+                        f"Expected {version}, resolved {resolved}"
+                    )
+
+            restore_generated_files(root)
+
+            allowed = {
+                str(path.relative_to(root))
+                for path, _, _ in consumers
+            }
+
+            allowed.add("pnpm-lock.yaml")
+
+            if configure_release_age(root):
+                allowed.add("pnpm-workspace.yaml")
+
+            changed = set(run(
+                ["git", "diff", "--name-only"],
+                root,
+            ).splitlines())
+
+            if not changed:
+                return "up-to-date"
+
+            unexpected = changed - allowed
+
+            if unexpected:
+                raise RuntimeError(
+                    f"Unexpected changes: {sorted(unexpected)}"
+                )
+
+            print("  🧪 VPS validation", flush=True)
+
+            validate(root)
+            configure_release_age(root)
+            restore_generated_files(root)
+
+            run(["git", "diff", "--check"], root)
+
+            changed = set(run(
+                ["git", "diff", "--name-only"],
+                root,
+            ).splitlines())
+
+            unexpected = changed - allowed
+
+            if unexpected:
+                raise RuntimeError(
+                    f"Validation modified files: {sorted(unexpected)}"
+                )
+
+            run(["git", "fetch", "origin", "main"], repo)
+
+            latest = run(
+                ["git", "rev-parse", "origin/main"],
+                repo,
+            )
+
+            if latest != head:
+                raise RuntimeError("Main advanced during validation")
+
+            if validate_only:
+                print("  ✓ Validation passed; no publication", flush=True)
+                return "validated"
+
+            run(["git", "add", "--", *sorted(changed)], root)
+
+            run([
+                "git", "commit",
+                "-m", f"chore(standards): sync main to {version} [deploy]",
+                "-m", (
+                    "Co-authored-by: Rodolfo da Costa Clemente "
+                    "<rodolfocostaclemente@gmail.com>"
+                ),
+            ], root)
+
+            run(["git", "push", "origin", "HEAD:main"], root)
+
+            sha = run(["git", "rev-parse", "HEAD"], root)
+
+            print(
+                f"https://github.com/rodkisten/{repo.name}/commit/{sha}",
+                flush=True,
+            )
+
+            return "published"
+
+        finally:
+            run(
+                ["git", "worktree", "remove", "--force", str(root)],
+                repo,
+            )
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--validate-only", action="store_true")
+    parser.add_argument("--repo", action="append")
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=Path.home() / "code",
+    )
+    args = parser.parse_args()
+
+    version = run([
+        "npm", "view", f"{PACKAGE}@main",
+        "version", f"--registry={REGISTRY}",
+    ])
+
+    print(f"🧬 Code Standards main → {version}", flush=True)
+
+    results = []
+
+    for repo in discover(args.root):
+        if args.repo and repo.name not in args.repo:
+            continue
+
+        try:
+            status = distribute(repo, version, args.apply, args.validate_only)
+            results.append({"repo": repo.name, "status": status})
+
+        except Exception as error:
+            print(f"❌ {repo.name}: {error}", flush=True)
+
+            results.append({
+                "repo": repo.name,
+                "status": "failed",
+                "error": str(error),
+            })
+
+    report = {
+        "version": version,
+        "apply": args.apply,
+        "validateOnly": args.validate_only,
+        "results": results,
+    }
+
+    (STATE / "latest.json").write_text(
+        json.dumps(report, indent=2) + "\n"
+    )
+
+    print("\n=== 📊 DISTRIBUTION SUMMARY ===")
+
+    for result in results:
+        print(f"{result['repo']:25} {result['status']}")
+
+    return int(any(
+        result["status"] == "failed"
+        for result in results
+    ))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
