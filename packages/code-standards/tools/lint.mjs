@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -36,6 +37,10 @@ Rod Standards · Oxlint
   lint --write-baseline   Create initial baseline
   lint --update-baseline  Remove resolved debt
   lint --json             Structured report
+  lint --type-aware       Enable type-aware rules
+  lint --fix              Apply safe fixes
+  lint --fix-suggestions  Apply suggestions
+  lint --fix-dangerously  Apply dangerous fixes
 
 Exit codes:
   0  Passed
@@ -45,7 +50,15 @@ Exit codes:
     return;
   }
 
+  const nativeFlags = [
+    '--type-aware',
+    '--fix',
+    '--fix-suggestions',
+    '--fix-dangerously',
+  ];
+
   const supported = new Set([
+    ...nativeFlags,
     '--full',
     '--json',
     '--write-baseline',
@@ -67,6 +80,18 @@ Exit codes:
     throw new Error('Conflicting baseline modes');
   }
 
+  const fixFlags = nativeFlags.filter(
+    flag => flag.startsWith('--fix') && options.has(flag),
+  );
+
+  if (fixFlags.length > 1) {
+    throw new Error('Conflicting autofix modes');
+  }
+
+  if (fixFlags.length && (create || update)) {
+    throw new Error('Autofix cannot modify the baseline');
+  }
+
   const path = resolve(BASELINE_FILE);
 
   if (create && existsSync(path)) {
@@ -77,14 +102,37 @@ Exit codes:
     throw new Error('Baseline does not exist');
   }
 
+  const env = { ...process.env };
+
+  if (options.has('--type-aware')) {
+    const require = createRequire(
+      resolveBinary('oxlint-tsgolint', 'tsgolint'),
+    );
+
+    const platform = `${process.platform}-${process.arch}`;
+    const executable = process.platform === 'win32'
+      ? 'tsgolint.exe'
+      : 'tsgolint';
+
+    env.OXLINT_TSGOLINT_PATH = require.resolve(
+      `@oxlint-tsgolint/${platform}/${executable}`,
+    );
+  }
+
   const started = performance.now();
 
   const result = spawnSync(
     resolveBinary('oxlint'),
-    ['--format', 'json', '.'],
+    [
+      '--format',
+      'json',
+      ...nativeFlags.filter(flag => options.has(flag)),
+      '.',
+    ],
     {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
+      env,
     },
   );
 

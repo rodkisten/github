@@ -117,3 +117,17 @@ Never generate a baseline automatically in CI.
 Review baseline changes as part of code review.
 
 Exit codes: 0 passed, 1 lint violations, 2 execution errors.
+
+## Type-aware lint and autofix
+
+| Command | Behavior |
+| --- | --- |
+| `rod-standards lint --type-aware` | Semantic lint |
+| `rod-standards lint --fix` | Safe automatic fixes |
+| `rod-standards lint --type-aware --fix` | Semantic lint with safe fixes |
+| `rod-standards lint --fix-suggestions` | Suggested fixes |
+| `rod-standards lint --fix-dangerously` | Potentially unsafe fixes |
+
+The native type-aware engine is bundled as a dependency.
+Autofix never creates or updates the lint baseline.
+Dangerous fixes require explicit opt-in.

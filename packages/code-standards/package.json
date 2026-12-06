@@ -1,6 +1,6 @@
 {
   "name": "@rodkisten/code-standards",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "exports": {
     "./oxlint/base": "./oxlint/base.json",
@@ -38,7 +38,8 @@
     "knip": "6.52.0",
     "oxc-parser": "0.161.0",
     "oxfmt": "0.81.0",
-    "oxlint": "1.96.0"
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009"
   },
   "bin": {
     "rod-standards": "./bin/rod-standards.mjs"
