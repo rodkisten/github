@@ -8,6 +8,7 @@ import { discoverWorkspaces, workspaceViolations } from './workspaces.mjs';
 import { scanWorkflows } from './workflow-policy.mjs';
 import { renderSummary } from './render-summary.mjs';
 import { recoverEmptyReport } from './jscpd-eligibility.mjs';
+import { resolveBinary } from '../tools/resolve-binary.mjs';
 
 const env = process.env;
 const mode = process.argv[2] ?? 'both';
@@ -18,7 +19,12 @@ const dir = mkdtempSync(join(env.RUNNER_TEMP || tmpdir(), 'quality-'));
 const report = { schemaVersion: 1, duplicates: null, architecture: null, errors: [] };
 function run(pkg, binary, args, version) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Expected exact tool version');
-  const result = spawnSync('npm', ['exec', '--yes', '--package', pkg+'@'+version, '--', binary, ...args], { encoding: 'utf8', maxBuffer: 64*1024*1024 });
+  const bundled = pkg === 'jscpd' && version === '4.0.5';
+  const command = bundled ? process.execPath : 'npm';
+  const argv = bundled
+    ? [resolveBinary(pkg, binary), ...args]
+    : ['exec', '--yes', '--package', pkg+'@'+version, '--', binary, ...args];
+  const result = spawnSync(command, argv, { encoding: 'utf8', maxBuffer: 64*1024*1024 });
   if (result.stderr) process.stderr.write(result.stderr);
   if (result.error) throw result.error;
   return result;
@@ -31,7 +37,7 @@ if (mode !== 'architecture') await scan('duplicates', async () => {
   const result = run('jscpd','jscpd',['--config',resolve(config),'--reporters','json','--output',dir,...paths],env.QUALITY_JSCPD_VERSION || '4.0.5');
   const file = join(dir,'jscpd-report.json');
   if (result.status !== 0) {
-    throw new Error('jscpd failed: ' + result.status);
+    throw new Error('jscpd failed: ' + result.status + (result.stderr ? '\n' + result.stderr.slice(-4000) : ''));
   }
 
   if (!existsSync(file)) {
