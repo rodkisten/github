@@ -13,6 +13,9 @@ export function createPlan(manifest, options = {}) {
     'quality:baseline': 'rod-standards . --full --write-baseline .rod-baseline.json',
     'quality:tighten': 'rod-standards . --full --update-baseline .rod-baseline.json',
     'lint:ox': 'rod-standards lint',
+    'lint:full': 'rod-standards lint --full',
+    'lint:baseline': 'rod-standards lint --write-baseline',
+    'lint:baseline:update': 'rod-standards lint --update-baseline',
     'format:ox': 'rod-standards format -c .oxfmtrc.json',
     'format:ox:check': 'rod-standards format -c .oxfmtrc.json --check',
   };

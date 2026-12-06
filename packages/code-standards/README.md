@@ -88,3 +88,32 @@ a baseline with the corresponding scope.
 
 No automatic code removal is performed.
 Circular dependency checks remain owned by Dependency Cruiser.
+
+## Oxlint baseline
+
+The lint baseline tracks existing errors without accepting
+new violations. It is independent of the architecture baseline.
+
+| Command | Purpose |
+| --- | --- |
+| `rod-standards lint` | Reject new errors |
+| `rod-standards lint --full` | Audit without baseline |
+| `rod-standards lint --write-baseline` | Create initial baseline |
+| `rod-standards lint --update-baseline` | Remove resolved debt |
+| `rod-standards lint --json` | Structured diagnostics |
+
+Commit `.oxlint-baseline.json` to version control.
+
+Baseline creation refuses to overwrite existing debt.
+Updates can only reduce existing entries.
+Fingerprints include source snippets and occurrence counts,
+rather than absolute line numbers.
+
+Warnings remain informational. Invalid configuration,
+syntax errors and execution failures cannot be accepted
+as baseline debt.
+
+Never generate a baseline automatically in CI.
+Review baseline changes as part of code review.
+
+Exit codes: 0 passed, 1 lint violations, 2 execution errors.

@@ -35,11 +35,16 @@ async function main() {
     process.argv.splice(2, 1, '.', '--unused', '--unused-only');
   }
 
-  if (command === 'lint' || command === 'format') {
+  if (command === 'lint') {
+    const { runLint } = await import('../tools/lint.mjs');
+    return runLint(process.argv.slice(3));
+  }
+
+  if (command === 'format') {
     const { runTool } = await import('../tools/run.mjs');
 
     return runTool(
-      command === 'lint' ? 'oxlint' : 'oxfmt',
+      'oxfmt',
       process.argv.slice(3),
     );
   }
