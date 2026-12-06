@@ -7,6 +7,8 @@
     "**/dist/**",
     "**/build/**",
     "**/coverage/**",
+    "**/generated/**",
+    "**/*.generated.*",
     "**/fixtures/**",
     "**/__snapshots__/**",
     "**/*.lock",
