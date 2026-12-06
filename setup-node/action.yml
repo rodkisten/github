@@ -101,6 +101,7 @@ runs:
 
         corepack prepare "yarn@${VERSION:-1.22.22}" --activate
     - name: ♻️ Restore dependency cache
+      id: dependency-cache
       if: inputs.cache == 'true' && steps.detect.outputs.locked == 'true'
       uses: actions/setup-node@v4
       with:
@@ -129,3 +130,34 @@ runs:
             elif [[ "$(yarn --version)" == 1.* ]]; then yarn install --frozen-lockfile
             else yarn install --immutable; fi ;;
         esac
+    - name: 📋 Workspace summary
+      if: always()
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        MANAGER: ${{ steps.detect.outputs.manager }}
+        LOCKED: ${{ steps.detect.outputs.locked }}
+        CACHE_HIT: ${{ steps.dependency-cache.outputs.cache-hit }}
+        CACHE_ENABLED: ${{ inputs.cache }}
+        INSTALL: ${{ inputs.install }}
+        STATUS: ${{ job.status }}
+      run: >
+        runtime="$(node --version 2>/dev/null || echo unavailable)"
+
+        cache=skipped
+
+        if [[ "$CACHE_ENABLED" == true && "$LOCKED" == true ]]; then
+          if [[ "$CACHE_HIT" == true ]]; then cache=hit
+          elif [[ "$STATUS" == success ]]; then cache=miss
+          else cache=unknown; fi
+        fi
+
+        {
+          echo "### 🟩 Node workspace"
+          echo "| Runtime | Manager | Cache | Install requested | Status |"
+          echo "| --- | --- | --- | --- | --- |"
+          echo "| $runtime | ${MANAGER:-unknown} | $cache | $INSTALL | $STATUS |"
+        } >> "$GITHUB_STEP_SUMMARY"
+
+        printf 'Node %s · %s · cache %s · %s\n' "$runtime" "${MANAGER:-unknown}"
+        "$cache" "$STATUS"
