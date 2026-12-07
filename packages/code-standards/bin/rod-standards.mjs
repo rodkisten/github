@@ -40,6 +40,11 @@ async function main() {
     return runLint(process.argv.slice(3));
   }
 
+  if (command === 'fix') {
+    const { runFix } = await import('../tools/fix.mjs');
+    return runFix(process.argv.slice(3));
+  }
+
   if (command === 'format') {
     const { runTool } = await import('../tools/run.mjs');
 
