@@ -12,7 +12,7 @@ test("safe fix preserves lint failure and formats", () => {
       assert.equal(tool, "oxfmt")
       assert.deepEqual(args, ["."])
       process.exitCode = 0
-    })
+    }, () => 0)
     assert.equal(process.exitCode, 1)
   } finally {
     process.exitCode = previous
@@ -28,7 +28,7 @@ test("check never requests writes", () => {
     }, (tool, args) => {
       assert.deepEqual(args, ["--check", "."])
       process.exitCode = 0
-    })
+    }, () => 0)
   } finally {
     process.exitCode = previous
   }
