@@ -1,0 +1,53 @@
+# Code Standards distribution
+
+Operational runbook · 2026-12-07
+
+## Current flow
+
+The publication workflow publishes an immutable package version and updates the `main` npm dist-tag, then dispatches `host-agent.yml` in `rodkisten/orb` with project `github`, recipe `standards-distribute`, mode `synced`. The VPS serializes distribution with flock. The parent workflow currently confirms dispatch, not downstream completion.
+
+The distributor discovers local Git checkouts under `~/code`, fetches origin/main, identifies tracked package manifests consuming `@rodkisten/code-standards`, and deduplicates remote identities. Remote repositories without a local checkout are not discovered. Each consumer is processed in a temporary detached worktree; existing working directories are preserved.
+
+It resolves the exact published version, restores the `main` dependency specifier, regenerates the pnpm lockfile, checks frozen installation and verifies installed versions. Only consumer manifests, pnpm-lock.yaml and the internal release-age exception in pnpm-workspace.yaml may be committed. Generated agent skills .gitignore changes are restored; SVG changes are excluded from staging (not globally ignored). Unexpected other changes fail validation. The remote main head is checked again before a non-force push.
+
+## Validation policy
+
+Root lint is advisory during distribution only. Currently all RuntimeError failures from lint are advisory, including execution failures; tightening this distinction is pending. If a root verify script exists, it is executed; otherwise a root typecheck is required and test runs when present. Verify scripts must include the necessary build, generated types, typecheck and tests; this contract is not independently enforced yet. Functional validation failures block publication. Existing lint baselines are never automatically expanded. Safe autofix is available in the CLI but is not yet integrated into distribution.
+
+## Operator commands
+
+From the central repository on the VPS:
+
+```sh
+python3 packages/code-standards/distribution/distribute.py
+python3 packages/code-standards/distribution/distribute.py --validate-only --repo jardim --repo userscripts-cf
+python3 packages/code-standards/distribution/distribute.py --apply
+```
+
+Default mode plans only. Validate-only installs and validates without pushing. Apply publishes validated changes. Repeat --repo to select local checkout names. Use the serialized Host Agent recipe for normal production runs; avoid concurrent manual apply operations.
+
+```sh
+gh workflow run host-agent.yml -R rodkisten/orb --ref main -f project=github -f recipe=standards-distribute -f mode=synced
+gh run list -R rodkisten/orb -w host-agent.yml -L 5
+cat ~/.local/state/code-standards/distribution/latest.json
+```
+
+Check the exact downstream run to completion. A partial failure returns nonzero but does not undo successful consumer pushes. Retry failed consumers after correcting the cause. Never force-push or reset a consumer's main branch.
+
+## Authentication and recovery
+
+The host agent requires the registered github project, Git write access to consumers and GitHub Packages read access. A temporary systemd user-service EnvironmentFile supplies NODE_AUTH_TOKEN on the current VPS. Keep credentials private and files mode 0600; do not print token values. Replace service-wide credentials with scoped per-job secrets when available. For E401/E403 verify registry access in the service execution context, not just an interactive shell. For missing project errors verify the host-agent project registry and restart the user service after configuration changes.
+
+## Validation evidence
+
+Version 0.8.1: Orb, Shell and Uai were published in the earlier distribution attempt; Jardim and Userscripts subsequently passed validate-only. Jardim reported 105 new lint violations (advisory), and its separate functional run passed 157 tests across 54 files. Consumer deploy completion is not established by these results.
+
+## Pending work
+
+- Always run safe Oxlint autofix and Oxfmt in an isolated, separately reviewed source-change operation; never enable dangerous fixes automatically.
+- Automatically bump immutable package versions when packed content changes; avoid bumps for distribution-only changes.
+- Correlate parent and downstream workflow runs and wait for terminal results.
+- Discover all eligible remote consumers, not only local checkouts.
+- Add regression tests for SVG exclusion, validation policy, concurrency and partial failures; handle SVG-only changes without an empty commit.
+- Enforce the verify/typecheck contract and distinguish lint violations from execution errors.
+- Scope registry credentials to distribution jobs.
