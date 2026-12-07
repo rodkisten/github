@@ -97,6 +97,11 @@ export async function formatFiles(
         ...(mode === 'check' ? ['--check'] : []),
         ...selected,
       ]);
+      const spacing = process.env.ROD_SPACING_CLI;
+      if (check.ok && spacing && js.length) {
+        const spaced = await runTool(process.execPath, [spacing, ...(mode === 'check' ? ['--check'] : []), ...js]);
+        results.push({ language: 'javascript', tool: 'statement-spacing', files: js.length, status: spaced.ok ? 'ok' : 'failed', detail: spaced.detail });
+      }
       results.push({
         language,
         tool: 'oxfmt',
