@@ -18,7 +18,7 @@ export type FormatResult = {
 };
 
 const groups: Record<string, string[]> = {
-  prettier: [
+  oxfmt: [
     '.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts',
     '.json', '.jsonc', '.yaml', '.yml', '.css', '.scss', '.less',
     '.html', '.vue', '.md', '.mdx', '.graphql', '.gql', '.svelte', '.astro',
@@ -75,50 +75,35 @@ export async function formatFiles(
           });
         }
       }
-    } else if (language === 'prettier') {
-      const prettier = 'node_modules/.bin/prettier';
-      if (!existsSync(prettier)) {
-        logger.debug('Prettier binary not found in node_modules/.bin/prettier, skipping');
+    } else if (language === 'oxfmt') {
+      const formatter = 'node_modules/.bin/oxfmt';
+      const standards = 'node_modules/.bin/rod-standards';
+      const config = 'node_modules/@rodkisten/code-standards/oxfmt.json';
+      const js = selected.filter((file) => /\.[cm]?[jt]sx?$/.test(file));
+      if (lint && js.length) {
+        const checked = await runTool(standards, [
+          'lint', ...(mode === 'fix' ? ['--fix'] : []), ...js,
+        ]);
         results.push({
-          language,
-          tool: 'prettier',
-          files: selected.length,
-          status: 'skipped',
-          detail: 'Install repository dependencies first',
+          language: 'javascript',
+          tool: 'oxlint',
+          files: js.length,
+          status: checked.ok ? 'ok' : 'failed',
+          detail: checked.ok ? undefined : checked.detail,
         });
-        continue;
       }
-
-      const check = await runTool(prettier, [
-        mode === 'fix' ? '--write' : '--check',
-        '--ignore-unknown',
+      const check = await runTool(formatter, [
+        ...(existsSync(config) ? ['-c', config] : []),
+        ...(mode === 'check' ? ['--check'] : []),
         ...selected,
       ]);
       results.push({
         language,
-        tool: 'prettier',
+        tool: 'oxfmt',
         files: selected.length,
         status: check.ok ? 'ok' : 'failed',
         detail: check.ok ? undefined : check.detail,
       });
-
-      if (lint) {
-        const eslint = 'node_modules/.bin/eslint';
-        const js = selected.filter((file) => /\.[cm]?[jt]sx?$/.test(file));
-        if (js.length && existsSync(eslint)) {
-          const checked = await runTool(eslint, [
-            ...(mode === 'fix' ? ['--fix'] : []),
-            ...js,
-          ]);
-          results.push({
-            language: 'javascript',
-            tool: 'eslint',
-            files: js.length,
-            status: checked.ok ? 'ok' : 'failed',
-            detail: checked.ok ? undefined : checked.detail,
-          });
-        }
-      }
     } else {
       const toolMap: Record<string, string> = {
         go: 'gofmt',
