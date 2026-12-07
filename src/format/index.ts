@@ -76,13 +76,13 @@ export async function formatFiles(
         }
       }
     } else if (language === 'oxfmt') {
-      const formatter = 'node_modules/.bin/oxfmt';
-      const standards = 'node_modules/.bin/rod-standards';
-      const config = 'node_modules/@rodkisten/code-standards/oxfmt.json';
+      const formatter = process.env.ROD_OXFMT_BIN || 'node_modules/.bin/oxfmt';
+      const oxlint = process.env.ROD_OXLINT_BIN || 'node_modules/.bin/oxlint';
+      const config = process.env.ROD_OXFMT_CONFIG || 'node_modules/@rodkisten/code-standards/oxfmt.json';
       const js = selected.filter((file) => /\.[cm]?[jt]sx?$/.test(file));
       if (lint && js.length) {
-        const checked = await runTool(standards, [
-          'lint', ...(mode === 'fix' ? ['--fix'] : []), ...js,
+        const checked = await runTool(oxlint, [
+          ...(mode === 'fix' ? ['--fix'] : []), ...js,
         ]);
         results.push({
           language: 'javascript',

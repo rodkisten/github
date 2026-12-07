@@ -112,6 +112,17 @@ jobs:
           install: auto
           script: ':'
 
+      - name: 📦 Install pinned central formatters
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/rod-format-tools"
+          npm install --prefix "$tools" --no-audit --no-fund --no-save oxfmt@0.81.0 oxlint@1.96.0
+          echo "ROD_OXFMT_BIN=$tools/node_modules/.bin/oxfmt" >> "$GITHUB_ENV"
+          echo "ROD_OXLINT_BIN=$tools/node_modules/.bin/oxlint" >> "$GITHUB_ENV"
+          printf '%s\n' '{"printWidth":80,"tabWidth":2,"useTabs":false,"semi":true,"singleQuote":false,"jsxSingleQuote":false,"trailingComma":"all","bracketSpacing":true,"ignorePatterns":["**/dist/**","**/coverage/**","**/*.generated.*"]}' > "$tools/oxfmt.json"
+          echo "ROD_OXFMT_CONFIG=$tools/oxfmt.json" >> "$GITHUB_ENV"
+
       - name: 🎨 Format only Git diff lines
         id: formatted
         uses: rodkisten/github/format@main
