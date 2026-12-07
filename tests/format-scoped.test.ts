@@ -9,6 +9,11 @@ describe('diff formatting guard', () => {
     expect(result.applied).toBe(1);
     expect(result.ignored).toBe(2);
   });
+  it('keeps structural replacements atomic', () => {
+    const original = 'const x = (\n  1);\n';
+    const formatted = 'const x = 1;\n// done\n';
+    expect(selectAllowedFormatting(original, formatted, [[1, 1]]).content).toBe(original);
+  });
   it('rejects out-of-scope hunks', () => {
     const original = 'one\nbad  \n';
     expect(selectAllowedFormatting(original, 'one\nbad\n', [[1, 1]])).toEqual({

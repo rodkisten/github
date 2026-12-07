@@ -52,7 +52,15 @@ export function selectAllowedFormatting(before: string, after: string, ranges: r
   // Keep formatter hunks atomic: equal line counts do not imply independent edits.
   const originalLines = before.split('\n');
   const formattedLines = after.split('\n');
-  const all = formatterHunks(before, after);
+  const all = formatterHunks(before, after).flatMap((h): Hunk[] => {
+    if (h.oldCount !== h.newCount || h.oldCount < 2) return [h];
+    const parts = Array.from({ length: h.oldCount }, (_, i) => ({
+      oldStart: h.oldStart + i, oldCount: 1,
+      newStart: h.newStart + i, newCount: 1,
+    }));
+    // Only split pure trailing horizontal whitespace removal.
+    return parts.every((p) => originalLines[p.oldStart - 1].replace(/[ \t]+$/, '') === formattedLines[p.newStart - 1]) ? parts : [h];
+  });
   const accepted = all.filter((h) => ranges.some(([start, end]) =>
     h.oldCount === 0
       ? (h.oldStart >= start && h.oldStart <= end) ||
