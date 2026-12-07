@@ -81,3 +81,36 @@ jobs:
             echo
             echo '[GitHub Packages](https://github.com/rodkisten/github/packages)'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  distribute:
+    name: 🌐 Distribute to consumers
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 🤖 Authenticate Orb
+        id: app-token
+        uses: rodkisten/github/src/app-token@main
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: rodkisten
+          repositories: orb
+          permission-contents: read
+          permission-actions: write
+
+      - name: 🚀 Dispatch VPS distribution
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run host-agent.yml \
+            --repo rodkisten/orb \
+            --ref main \
+            -f project=github \
+            -f recipe=standards-distribute \
+            -f mode=synced
+
+          echo '## 🌐 Distribution dispatched' >> "$GITHUB_STEP_SUMMARY"
+          echo '[Host Agent executions](https://github.com/rodkisten/orb/actions/workflows/host-agent.yml)' >> "$GITHUB_STEP_SUMMARY"
