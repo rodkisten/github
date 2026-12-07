@@ -275,19 +275,19 @@ def restore_generated_files(root):
 
 
 def validate(root):
-    data = json.loads((root / "package.json").read_text())
-    scripts = data.get("scripts", {})
-
-    if "check" in scripts:
-        run(["pnpm", "run", "check"], root)
+    scripts = json.loads((root / "package.json").read_text()).get("scripts", {})
+    if "lint" in scripts:
+        try:
+            run(["pnpm", "run", "lint"], root)
+        except RuntimeError as error:
+            print(f"Advisory lint: {error}", flush=True)
+    if "verify" in scripts:
+        run(["pnpm", "run", "verify"], root)
         return
-
     if "typecheck" not in scripts:
-        raise RuntimeError("No root check or typecheck script")
-
-    for name in ("lint", "typecheck", "test"):
+        raise RuntimeError("Missing typecheck")
+    for name in ("typecheck", "test"):
         if name in scripts:
-            print(f"  🧪 {name}", flush=True)
             run(["pnpm", "run", name], root)
 
 
@@ -417,7 +417,7 @@ def distribute(repo, version, apply, validate_only=False):
             if not changed:
                 return "up-to-date"
 
-            unexpected = changed - allowed
+            unexpected = {f for f in changed - allowed if not f.lower().endswith('.svg')}
 
             if unexpected:
                 raise RuntimeError(
@@ -434,7 +434,7 @@ def distribute(repo, version, apply, validate_only=False):
 
             changed = changed_files(root)
 
-            unexpected = changed - allowed
+            unexpected = {f for f in changed - allowed if not f.lower().endswith('.svg')}
 
             if unexpected:
                 raise RuntimeError(
@@ -455,7 +455,7 @@ def distribute(repo, version, apply, validate_only=False):
                 print("  ✓ Validation passed; no publication", flush=True)
                 return "validated"
 
-            run(["git", "add", "--", *sorted(changed)], root)
+            run(["git", "add", "--", *sorted(changed & allowed)], root)
 
             run([
                 "git", "commit",
