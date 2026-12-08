@@ -1,0 +1,49 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile, rename, chmod } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
+
+const mirror = 'https://rodkisten.github.io/rodlog/releases';
+const digest = (data: Buffer) => createHash('sha256').update(data).digest('hex');
+let pending: Promise<string | undefined> | undefined;
+
+async function download(url: string): Promise<Buffer> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error(`Rodlog HTTP ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
+async function install(): Promise<string | undefined> {
+  if (process.env.GITHUB_ACTIONS !== 'true' || process.env.RODLOG_DISABLED === '1') return;
+  const os = process.platform;
+  const arch = { x64: 'amd64', arm64: 'arm64' }[process.arch];
+  if (!arch || !['linux', 'darwin'].includes(os)) return;
+  const name = `rodlog_${os}_${arch}`;
+  const checksums = (await download(`${mirror}/checksums.txt`)).toString('utf8');
+  const hash = checksums.split(/\r?\n/).map(line => line.trim().split(/\s+/))
+    .find(([hash, file]) => /^[a-f0-9]{64}$/i.test(hash) && file === name)?.[0]?.toLowerCase();
+  if (!hash) throw new Error('Missing Rodlog checksum');
+  const dir = join(process.env.RUNNER_TOOL_CACHE || process.env.RUNNER_TEMP || tmpdir(), 'rodlog', name, hash);
+  const target = join(dir, 'rodlog');
+  const cached = await readFile(target).catch(() => undefined);
+  if (cached && digest(cached) === hash) {
+    await chmod(target, 0o755);
+    return target;
+  }
+  const binary = await download(`${mirror}/${name}`);
+  if (digest(binary) !== hash) throw new Error('Rodlog checksum mismatch');
+  await mkdir(dir, { recursive: true });
+  const stage = join(dir, randomUUID());
+  await writeFile(stage, binary, { mode: 0o755 });
+  await rename(stage, target);
+  return target;
+}
+
+/** Resolve once per action process; failure leaves native execution available. */
+export function resolveRodlog(): Promise<string | undefined> {
+  return pending ??= install().catch(error => {
+    console.warn(`::warning::Rodlog unavailable; using native execution: ${String(error)}`);
+    return undefined;
+  });
+}
