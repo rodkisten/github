@@ -140,7 +140,7 @@ runs:
         steps.rodlog-setup.outputs.cache-key
       uses: actions/cache/save@v4
       with:
-        path: ${{ steps.rodlog-setup.outputs.binary }}
+        path: ${{ runner.tool_cache }}/rodlog
         key: ${{ steps.rodlog-setup.outputs.cache-key }}
     - id: execute
       shell: bash

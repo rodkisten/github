@@ -840,6 +840,7 @@ Runtime: `node24`
 |---|---|
 | `binary` | Absolute path to verified rodlog binary (or fallback wrapper) |
 | `fallback` | 'true' when transparent fallback wrapper was installed |
+| `cache-key` | Content-addressed cache key for the verified binary |
 
 ### Usage template
 
