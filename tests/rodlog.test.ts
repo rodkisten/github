@@ -3,6 +3,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 
+// The isolated runner may mount temporary storage noexec. Mock only the
+// execution probe; checksum, cache and download behavior remain real.
+vi.mock('node:child_process', async (importOriginal) => ({
+  ...await importOriginal<typeof import('node:child_process')>(),
+  spawnSync: vi.fn(() => ({ status: 0, error: undefined })),
+}));
+
 describe.skipIf(process.platform !== 'linux' && process.platform !== 'darwin')('Rodlog cache', () => {
   it('reuses verified bytes and downloads a changed release', async () => {
     const dir = await mkdtemp(tmpdir() + '/rodlog-test-');
