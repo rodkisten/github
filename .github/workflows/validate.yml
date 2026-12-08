@@ -79,6 +79,22 @@ jobs:
         run: |
           test "$EXIT_CODE" = 0
           [[ "$DURATION" =~ ^[0-9]+$ ]]
+      - name: Smoke-test native fallback and exit status
+        id: fallback-smoke
+        continue-on-error: true
+        uses: ./src/console-run
+        env:
+          RODLOG_DISABLED: '1'
+        with:
+          command: 'printf once >> "$RUNNER_TEMP/rodlog-once"; exit 7'
+      - name: Assert fallback executes exactly once
+        env:
+          EXIT_CODE: ${{ steps.fallback-smoke.outputs.exit-code }}
+          OUTCOME: ${{ steps.fallback-smoke.outcome }}
+        run: |
+          test "$EXIT_CODE" = 7
+          test "$OUTCOME" = failure
+          test "$(cat "$RUNNER_TEMP/rodlog-once")" = once
       - name: Prepare module smoke fixture
         run: |
           mkdir -p .module-smoke/source .module-smoke/dist
