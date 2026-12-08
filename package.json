@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown && npm run actions:generate",
-    "test": "vitest run --exclude \"packages/code-standards/**\" && npm --prefix packages/code-standards test",
+    "test": "vitest run --exclude \"packages/code-standards/**\" && npm run test:standards",
     "typecheck": "tsc --noEmit",
     "release": "semantic-release",
     "prebuild": "node scripts/check-source-layout.mjs",
@@ -12,7 +12,8 @@
     "actions:generate": "node scripts/generate-public-actions.mjs",
     "actions:check": "node scripts/generate-public-actions.mjs --check",
     "actions:style": "node scripts/style-actions.mjs --write && npm run actions:generate",
-    "actions:style:check": "node scripts/style-actions.mjs --check"
+    "actions:style:check": "node scripts/style-actions.mjs --check",
+    "test:standards": "npm --prefix packages/code-standards ci --no-audit --no-fund && npm --prefix packages/code-standards test"
   },
   "dependencies": {
     "@actions/core": "^3.0.1",
