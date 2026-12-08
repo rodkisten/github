@@ -1,4 +1,4 @@
-import{chmodSync as e,mkdirSync as t,writeFileSync as n}from"node:fs";import{tmpdir as r}from"node:os";import{basename as i,dirname as a,join as o}from"node:path";import{l as s,t as c}from"./action-CfR9l5Zx.js";function l(t){n(t,`#!/usr/bin/env node
+import{chmodSync as e,mkdirSync as t,writeFileSync as n}from"node:fs";import{tmpdir as r}from"node:os";import{basename as i,dirname as a,join as o}from"node:path";import{l as s,t as c}from"./action-jEDeNvuX.js";function l(t){n(t,`#!/usr/bin/env node
 const { spawnSync } = require('node:child_process');
 
 const args = process.argv.slice(2);
