@@ -67,6 +67,16 @@ jobs:
           title: '🧪 TypeScript Action integration'
           status: success
           details: 'Bundled Node 24 summary action executed successfully.'
+      - name: Verify real Rodlog installation
+        id: real-rodlog
+        uses: ./src/setup-rodlog
+      - name: Assert Rodlog is not a fallback
+        env:
+          FALLBACK: ${{ steps.real-rodlog.outputs.fallback }}
+          BINARY: ${{ steps.real-rodlog.outputs.binary }}
+        run: |
+          test "$FALLBACK" = false
+          "$BINARY" exec --mode=transform -- /bin/sh -c 'exit 0'
       - name: Smoke-test console runner
         id: console-smoke
         uses: ./src/console-run
