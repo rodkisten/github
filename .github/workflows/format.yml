@@ -120,12 +120,21 @@ jobs:
           path: .rod-format-policy
           persist-credentials: false
 
-      - name: 📦 Install pinned central formatters
+      - name: ♻️ Restore pinned formatter tools
+        id: formatter-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/rod-format-tools/node_modules
+          key: rod-format-tools-v1-${{ runner.os }}-${{ runner.arch }}-node24-oxfmt0.81.0-oxlint1.96.0-oxc0.161.0
+
+      - name: 📦 Prepare pinned central formatters
         shell: bash
         run: |
           set -euo pipefail
           tools="$RUNNER_TEMP/rod-format-tools"
-          npm install --prefix "$tools" --no-audit --no-fund --no-save oxfmt@0.81.0 oxlint@1.96.0 oxc-parser@0.161.0
+          if [[ ! -x "$tools/node_modules/.bin/oxfmt" || ! -x "$tools/node_modules/.bin/oxlint" || ! -d "$tools/node_modules/oxc-parser" ]]; then
+            npm install --prefix "$tools" --no-audit --no-fund --no-save oxfmt@0.81.0 oxlint@1.96.0 oxc-parser@0.161.0
+          fi
           cp .rod-format-policy/packages/code-standards/tools/{statement-spacing,spacing-cli}.mjs "$tools/"
           cp .rod-format-policy/packages/code-standards/oxfmt.json "$tools/oxfmt.json"
           rm -rf .rod-format-policy
