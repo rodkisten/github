@@ -22,7 +22,7 @@ The `@main` example requires a published major-version tag. During development u
 
 `console-run`, `node-ci` and `execute` automatically instrument streaming shell commands. Captured machine-readable output stays native. JavaScript executor helpers instrument child commands, not the JavaScript action protocol itself.
 
-The shared runtime requests the current checksum list, verifies the binary, and reuses the digest-addressed runner tool cache. The composite executor additionally restores and saves the tool cache with GitHub Actions cache. Independent Node actions reuse the local runner cache but do not independently restore a remote cache.
+The shared runtime requests the current checksum list, verifies the binary, and reuses the digest-addressed runner tool cache. All integrated actions additionally restore and save the verified binary through the shared GitHub Actions cache client when available. Cache keys include platform, architecture and SHA-256. Set `RODLOG_REMOTE_CACHE: "0"` to disable remote caching without disabling Rodlog.
 
 Set `RODLOG_DISABLED: "1"` in the workflow environment to disable automatic instrumentation. Installation or startup failures fall back to native execution; a nonzero child exit is never a reason to retry the command.
 
