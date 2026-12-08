@@ -172,6 +172,13 @@ export async function formatScopedFiles(files: string[], mode: Mode, lint: boole
       if (original === formatted) continue;
       try {
         const filtered = selectAllowedFormatting(original, formatted, ranges.get(path)!);
+        // A partial projection can separate structurally dependent formatter hunks.
+        // Until an AST-aware projection is available, reject mixed JS/TS edits.
+        if (/\.[cm]?[jt]sx?$/.test(path) && filtered.applied && filtered.ignored) {
+          ignored += filtered.applied + filtered.ignored;
+          writeFileSync(path, original, 'utf8');
+          continue;
+        }
         applied += filtered.applied;
         ignored += filtered.ignored;
         const content = mode === 'fix' ? filtered.content : original;
