@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile, rename, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 
 const mirror = 'https://rodkisten.github.io/rodlog/releases';
 const digest = (data: Buffer) => createHash('sha256').update(data).digest('hex');
@@ -17,7 +18,7 @@ async function download(url: string): Promise<Buffer> {
 async function install(): Promise<string | undefined> {
   if (process.env.GITHUB_ACTIONS !== 'true' || process.env.RODLOG_DISABLED === '1') return;
   const os = process.platform;
-  const arch = { x64: 'amd64', arm64: 'arm64' }[process.arch];
+  const arch = process.arch === 'x64' ? 'amd64' : process.arch === 'arm64' ? 'arm64' : undefined;
   if (!arch || !['linux', 'darwin'].includes(os)) return;
   const name = `rodlog_${os}_${arch}`;
   const checksums = (await download(`${mirror}/checksums.txt`)).toString('utf8');
@@ -42,7 +43,12 @@ async function install(): Promise<string | undefined> {
 
 /** Resolve once per action process; failure leaves native execution available. */
 export function resolveRodlog(): Promise<string | undefined> {
-  return pending ??= install().catch(error => {
+  return pending ??= install().then(binary => {
+    if (!binary) return undefined;
+    const probe = spawnSync(binary, ['exec', '--help'], { timeout: 5000, stdio: 'ignore' });
+    if (probe.error || probe.status !== 0) throw new Error('Rodlog execution probe failed');
+    return binary;
+  }).catch(error => {
     console.warn(`::warning::Rodlog unavailable; using native execution: ${String(error)}`);
     return undefined;
   });
