@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { logger, style } from './logger.js';
+import { resolveRodlog } from './rodlog.js';
 
 export const DEFAULT_SHELL = process.platform === 'win32' ? 'cmd.exe' : '/bin/bash';
 
@@ -66,7 +67,7 @@ export function runCommand(
   }).then(({ exitCode, durationMs }) => ({ exitCode, durationMs }));
 }
 
-function spawnShellProcess(
+async function spawnShellProcess(
   command: string,
   options: CmdOptions = {}
 ): Promise<ShellResult> {
@@ -81,12 +82,17 @@ function spawnShellProcess(
 
   logger.debug(`Executing in ${cwd}: ${style.cyan(command)}`);
 
+  const rodlog = stdio === 'inherit' ? await resolveRodlog() : undefined;
   return new Promise((resolve, reject) => {
     const started = performance.now();
     const usePipefail = strictPipefail && process.platform !== 'win32';
-    const child = usePipefail
+    const native = () => usePipefail
       ? spawn(shell, ['-eo', 'pipefail', '-c', command], { cwd, stdio, env })
       : spawn(command, { cwd, shell, stdio, env });
+    const shellArgs = usePipefail ? ['-eo', 'pipefail', '-c', command] : ['-c', command];
+    const child = rodlog
+      ? spawn(rodlog, ['exec', '--mode=transform', '--', shell, ...shellArgs], { cwd, stdio, env })
+      : native();
 
     const stdoutChunks: Buffer[] = [];
     const stderrChunks: Buffer[] = [];
