@@ -36,6 +36,9 @@ jobs:
           cache: npm
       - name: 📦 Install dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: 📦 Install code standards dependencies
+        run: npm --prefix packages/code-standards ci
       - name: 🧪 Verify and bundle
         run: |
           npm run typecheck
