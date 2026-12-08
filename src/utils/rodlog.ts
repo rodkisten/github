@@ -15,13 +15,13 @@ async function download(url: string): Promise<Buffer> {
   return Buffer.from(await response.arrayBuffer());
 }
 
-async function install(): Promise<string | undefined> {
+async function install(base = mirror): Promise<string | undefined> {
   if (process.env.GITHUB_ACTIONS !== 'true' || process.env.RODLOG_DISABLED === '1') return;
   const os = process.platform;
   const arch = process.arch === 'x64' ? 'amd64' : process.arch === 'arm64' ? 'arm64' : undefined;
   if (!arch || !['linux', 'darwin'].includes(os)) return;
   const name = `rodlog_${os}_${arch}`;
-  const checksums = (await download(`${mirror}/checksums.txt`)).toString('utf8');
+  const checksums = (await download(`${base}/checksums.txt`)).toString('utf8');
   const hash = checksums.split(/\r?\n/).map(line => line.trim().split(/\s+/))
     .find(([hash, file]) => /^[a-f0-9]{64}$/i.test(hash) && file === name)?.[0]?.toLowerCase();
   if (!hash) throw new Error('Missing Rodlog checksum');
@@ -32,7 +32,7 @@ async function install(): Promise<string | undefined> {
     await chmod(target, 0o755);
     return target;
   }
-  const binary = await download(`${mirror}/${name}`);
+  const binary = await download(`${base}/${name}`);
   if (digest(binary) !== hash) throw new Error('Rodlog checksum mismatch');
   await mkdir(dir, { recursive: true });
   const stage = join(dir, randomUUID());
@@ -42,8 +42,8 @@ async function install(): Promise<string | undefined> {
 }
 
 /** Resolve once per action process; failure leaves native execution available. */
-export function resolveRodlog(): Promise<string | undefined> {
-  return pending ??= install().then(binary => {
+export function resolveRodlog(base = mirror): Promise<string | undefined> {
+  return pending ??= install(base).then(binary => {
     if (!binary) return undefined;
     const probe = spawnSync(binary, ['exec', '--help'], { timeout: 5000, stdio: 'ignore' });
     if (probe.error || probe.status !== 0) throw new Error('Rodlog execution probe failed');
