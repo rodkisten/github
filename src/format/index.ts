@@ -13,7 +13,7 @@ export type FormatResult = {
   language: string;
   tool: string;
   files: number;
-  status: 'ok' | 'failed' | 'skipped';
+  status: 'ok' | 'failed' | 'skipped' | 'warning';
   detail?: string;
 };
 
@@ -52,6 +52,23 @@ async function runTool(
   };
 }
 
+// Only a successful JSON diagnostic report may downgrade residual lint errors.
+export function hasResidualLintDiagnostics(stdout: string, stderr: string, code: number | null): boolean {
+  if (code !== 1 || stderr.trim()) return false;
+  try {
+    const report = JSON.parse(stdout);
+    return Array.isArray(report.diagnostics) && report.diagnostics.length > 0 &&
+      report.diagnostics.every((diagnostic: unknown) => {
+        if (!diagnostic || typeof diagnostic !== 'object') return false;
+        const item = diagnostic as Record<string, unknown>;
+        return typeof item.message === 'string' && typeof item.code === 'string' &&
+          typeof item.filename === 'string' && item.filename.length > 0;
+      });
+  } catch {
+    return false;
+  }
+}
+
 export async function formatFiles(
   files: string[],
   mode: Mode,
@@ -81,15 +98,17 @@ export async function formatFiles(
       const config = process.env.ROD_OXFMT_CONFIG || 'node_modules/@rodkisten/code-standards/oxfmt.json';
       const js = selected.filter((file) => /\.[cm]?[jt]sx?$/.test(file));
       if (lint && js.length) {
-        const checked = await runTool(oxlint, [
-          ...(mode === 'fix' ? ['--fix'] : []), ...js,
+        const checked = await execute(oxlint, [
+          ...(mode === 'fix' ? ['--fix'] : []), '--format', 'json', ...js,
         ]);
+        const residual = mode === 'fix' && !checked.missing &&
+          hasResidualLintDiagnostics(checked.stdout, checked.stderr, checked.code);
         results.push({
           language: 'javascript',
           tool: 'oxlint',
           files: js.length,
-          status: checked.ok ? 'ok' : 'failed',
-          detail: checked.ok ? undefined : checked.detail,
+          status: checked.ok ? 'ok' : residual ? 'warning' : 'failed',
+          detail: checked.ok ? undefined : (checked.stderr || checked.stdout).slice(-2500),
         });
       }
       const check = await runTool(formatter, [
@@ -233,6 +252,7 @@ export async function runFormatAction({ step, git, utils, logger, style, summary
 
   const failed = results.filter((result) => result.status === 'failed');
   const skipped = results.filter((result) => result.status === 'skipped');
+  const warnings = results.filter((result) => result.status === 'warning');
   const suggestedCommit = `style(format): normalize ${changed.length || files.length} files [skip ci]`;
 
   if (inputs['commit-files-path']) {
@@ -272,6 +292,9 @@ export async function runFormatAction({ step, git, utils, logger, style, summary
         content: r.detail || 'Failed',
         codeLang: 'text',
       },
+    })),
+    ...warnings.map((r) => ({
+      details: { summary: '⚠️ Residual lint diagnostics', content: r.detail || 'Manual correction required', codeLang: 'text' },
     })),
     ...skipped.map((r) => ({
       text: `⚠️ **${r.tool}:** ${r.detail || 'Unavailable'}`,
