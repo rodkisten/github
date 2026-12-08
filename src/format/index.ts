@@ -5,7 +5,7 @@ import { listChangedFiles, listTrackedFiles } from '../utils/git.js';
 import { logger } from '../utils/logger.js';
 import { execute } from '../utils/cmd.js';
 import { shellDialect, shellTools } from './shell.js';
-import { changedLineRanges, selectAllowedFormatting } from './scoped.js';
+import { changedLineRanges, selectSafeFormatting } from './scoped.js';
 
 export type Mode = 'check' | 'fix';
 export type Scope = 'changed' | 'all';
@@ -171,14 +171,7 @@ export async function formatScopedFiles(files: string[], mode: Mode, lint: boole
       const formatted = readFileSync(path, 'utf8');
       if (original === formatted) continue;
       try {
-        const filtered = selectAllowedFormatting(original, formatted, ranges.get(path)!);
-        // A partial projection can separate structurally dependent formatter hunks.
-        // Until an AST-aware projection is available, reject mixed JS/TS edits.
-        if (/\.[cm]?[jt]sx?$/.test(path) && filtered.applied && filtered.ignored) {
-          ignored += filtered.applied + filtered.ignored;
-          writeFileSync(path, original, 'utf8');
-          continue;
-        }
+        const filtered = selectSafeFormatting(path, original, formatted, ranges.get(path)!);
         applied += filtered.applied;
         ignored += filtered.ignored;
         const content = mode === 'fix' ? filtered.content : original;
