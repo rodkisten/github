@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile, rename, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
+import { restoreCache, saveCache, isFeatureAvailable } from '@actions/cache';
 import { spawnSync } from 'node:child_process';
 
 const mirror = 'https://rodkisten.github.io/rodlog/releases';
@@ -28,7 +29,17 @@ async function install(base = mirror): Promise<string | undefined> {
   if (!hash) throw new Error('Missing Rodlog checksum');
   const dir = join(process.env.RUNNER_TOOL_CACHE || process.env.RUNNER_TEMP || tmpdir(), 'rodlog', name, hash);
   const target = join(dir, 'rodlog');
-  const cached = await readFile(target).catch(() => undefined);
+  const key = `rodlog-v3-${os}-${arch}-${hash}`;
+  const remote = process.env.RODLOG_REMOTE_CACHE !== '0' && isFeatureAvailable();
+  let cached = await readFile(target).catch(() => undefined);
+  if (!cached && remote) {
+    try {
+      await restoreCache([target], key);
+      cached = await readFile(target).catch(() => undefined);
+    } catch (error) {
+      console.warn(`Rodlog cache restore unavailable: ${String(error)}`);
+    }
+  }
   if (cached && digest(cached) === hash) {
     await chmod(target, 0o755);
     return target;
@@ -39,6 +50,13 @@ async function install(base = mirror): Promise<string | undefined> {
   const stage = join(dir, randomUUID());
   await writeFile(stage, binary, { mode: 0o755 });
   await rename(stage, target);
+  if (remote) {
+    try {
+      await saveCache([target], key);
+    } catch (error) {
+      console.warn(`Rodlog cache save unavailable: ${String(error)}`);
+    }
+  }
   return target;
 }
 
