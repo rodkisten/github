@@ -11,7 +11,7 @@ finish() {
 }
 trap finish EXIT
 run_logged() {
-  if [[ "${RODLOG_DISABLED:-0}" != 1 ]] && command -v rodlog >/dev/null 2>&1 && rodlog exec --help >/dev/null 2>&1; then
+  if [[ "${RODLOG_DISABLED:-0}" != 1 ]] && command -v rodlog >/dev/null 2>&1 && rodlog exec --mode=transform -- /bin/sh -c 'exit 0' >/dev/null 2>&1; then
     rodlog exec --mode=transform -- "$@"
   else
     "$@"
