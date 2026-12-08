@@ -75,3 +75,12 @@ export function selectAllowedFormatting(before: string, after: string, ranges: r
   }
   return { content: originalLines.join('\n'), applied: accepted.length, ignored };
 }
+
+/** Reject partial projections for languages with structurally dependent edits. */
+export function selectSafeFormatting(path: string, before: string, after: string, ranges: readonly LineRange[]) {
+  const result = selectAllowedFormatting(before, after, ranges);
+  if (/\.[cm]?[jt]sx?$/.test(path) && result.applied && result.ignored) {
+    return { content: before, applied: 0, ignored: result.applied + result.ignored };
+  }
+  return result;
+}
