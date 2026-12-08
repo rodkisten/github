@@ -64,8 +64,8 @@ async function install(base = mirror): Promise<string | undefined> {
 export function resolveRodlog(base = mirror): Promise<string | undefined> {
   return pending ??= install(base).then(binary => {
     if (!binary) return undefined;
-    const probe = spawnSync(binary, ['exec', '--help'], { timeout: 5000, stdio: 'ignore' });
-    if (probe.error || probe.status !== 0) throw new Error('Rodlog execution probe failed');
+    const probe = spawnSync(binary, ['exec', '--mode=transform', '--', '/bin/sh', '-c', 'exit 0'], { timeout: 5000, encoding: 'utf8' });
+    if (probe.error || probe.status !== 0) throw new Error(`Rodlog execution probe failed: ${probe.error?.message ?? probe.stderr ?? probe.status}`);
     return binary;
   }).catch(error => {
     console.warn(`::warning::Rodlog unavailable; using native execution: ${String(error)}`);
