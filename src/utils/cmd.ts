@@ -90,7 +90,7 @@ async function spawnShellProcess(
       ? spawn(shell, ['-eo', 'pipefail', '-c', command], { cwd, stdio, env })
       : spawn(command, { cwd, shell, stdio, env });
     const shellArgs = usePipefail ? ['-eo', 'pipefail', '-c', command] : ['-c', command];
-    const child = rodlog
+    let child = rodlog
       ? spawn(rodlog, ['exec', '--mode=transform', '--', shell, ...shellArgs], { cwd, stdio, env })
       : native();
 
@@ -102,7 +102,7 @@ async function spawnShellProcess(
       child.stderr?.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
     }
 
-    child.once('error', (error: NodeJS.ErrnoException) => {
+    const onError = (error: NodeJS.ErrnoException) => {
       const durationMs = Math.round(performance.now() - started);
       if (error.code === 'ENOENT' && !rejectOnNonZero) {
         logger.debug(`Executable not found (ENOENT) for "${command}"`);
@@ -119,9 +119,9 @@ async function spawnShellProcess(
       }
       logger.error(`Spawn error for "${command}": ${error.message}`);
       reject(error);
-    });
+    };
 
-    child.once('close', (code, signal) => {
+    const onClose = (code: number | null, signal: NodeJS.Signals | null) => {
       const durationMs = Math.round(performance.now() - started);
       if (signal) {
         const signalError = new Error(`Command terminated by signal ${signal}`);
@@ -159,6 +159,15 @@ async function spawnShellProcess(
       }
 
       resolve(result);
+    };
+    child.once('close', onClose);
+    child.once('error', error => {
+      if (!rodlog) return onError(error);
+      child.removeListener('close', onClose);
+      logger.warn('Rodlog could not start; using native execution');
+      child = native();
+      child.once('error', onError);
+      child.once('close', onClose);
     });
   });
 }
