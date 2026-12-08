@@ -10,7 +10,7 @@ const digest = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 let pending: Promise<string | undefined> | undefined;
 
 async function download(url: string): Promise<Buffer> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error(`Rodlog HTTP ${response.status}`);
   return Buffer.from(await response.arrayBuffer());
 }
@@ -20,6 +20,7 @@ async function install(base = mirror): Promise<string | undefined> {
   const os = process.platform;
   const arch = process.arch === 'x64' ? 'amd64' : process.arch === 'arm64' ? 'arm64' : undefined;
   if (!arch || !['linux', 'darwin'].includes(os)) return;
+  if (new URL(base).protocol !== 'https:') throw new Error('Rodlog mirror must use HTTPS');
   const name = `rodlog_${os}_${arch}`;
   const checksums = (await download(`${base}/checksums.txt`)).toString('utf8');
   const hash = checksums.split(/\r?\n/).map(line => line.trim().split(/\s+/))
