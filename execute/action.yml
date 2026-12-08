@@ -118,18 +118,30 @@ runs:
         permission-actions: ${{ inputs.permission-actions }}
         permission-issues: ${{ inputs.permission-issues }}
     - name: 🌈 Restore Rodlog binary cache
-      uses: actions/cache@v4
+      id: rodlog-cache
+      if: env.RODLOG_DISABLED != '1'
+      uses: actions/cache/restore@v4
       with:
         path: ${{ runner.tool_cache }}/rodlog
-        key: rodlog-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+        key: rodlog-v2-${{ runner.os }}-${{ runner.arch }}-lookup
         restore-keys: |
-          rodlog-v1-${{ runner.os }}-${{ runner.arch }}-
+          rodlog-v2-${{ runner.os }}-${{ runner.arch }}-
     - name: 🌈 Setup rodlog
+      id: rodlog-setup
       shell: bash
       env:
         ACTION_ROOT: ${{ github.action_path }}
       run: node "$ACTION_ROOT/../dist/setup-rodlog.js" || echo '::warning::Rodlog
         setup failed; using native execution'
+    - name: 💾 Save verified Rodlog binary
+      if: steps.rodlog-setup.outputs.fallback == 'false' &&
+        steps.rodlog-setup.outputs.cache-key != '' &&
+        steps.rodlog-cache.outputs.cache-matched-key !=
+        steps.rodlog-setup.outputs.cache-key
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.rodlog-setup.outputs.binary }}
+        key: ${{ steps.rodlog-setup.outputs.cache-key }}
     - id: execute
       shell: bash
       working-directory: ${{ inputs.working-directory }}

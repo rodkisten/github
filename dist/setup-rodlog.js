@@ -1,4 +1,4 @@
-import{chmodSync as e,mkdirSync as t,writeFileSync as n}from"node:fs";import{tmpdir as r}from"node:os";import{dirname as i,join as a}from"node:path";import{l as o,t as s}from"./action-CfR9l5Zx.js";function c(t){n(t,`#!/usr/bin/env node
+import{chmodSync as e,mkdirSync as t,writeFileSync as n}from"node:fs";import{tmpdir as r}from"node:os";import{basename as i,dirname as a,join as o}from"node:path";import{l as s,t as c}from"./action-CfR9l5Zx.js";function l(t){n(t,`#!/usr/bin/env node
 const { spawnSync } = require('node:child_process');
 
 const args = process.argv.slice(2);
@@ -22,5 +22,5 @@ if (result.error) {
 }
 
 process.exit(result.status ?? 1);
-`,`utf8`),e(t,493)}s(`Setup rodlog`,async({core:e,utils:n,logger:s})=>{let l=n.getInputs({"release-base":{default:`https://rodkisten.github.io/rodlog/releases`}})[`release-base`].replace(/\/$/,``),u=await o(l),d=u;if(!d){let e=a(process.env.RUNNER_TEMP||r(),`rodlog-fallback`);t(e,{recursive:!0}),d=a(e,`rodlog`),c(d),s.warn(`Using transparent Rodlog fallback`)}e.addPath(i(d)),n.setOutputs({binary:d,fallback:String(!u)})});export{};
+`,`utf8`),e(t,493)}c(`Setup rodlog`,async({core:e,utils:n,logger:c})=>{let u=n.getInputs({"release-base":{default:`https://rodkisten.github.io/rodlog/releases`}})[`release-base`].replace(/\/$/,``),d=await s(u),f=d;if(!f){let e=o(process.env.RUNNER_TEMP||r(),`rodlog-fallback`);t(e,{recursive:!0}),f=o(e,`rodlog`),l(f),c.warn(`Using transparent Rodlog fallback`)}e.addPath(a(f)),n.setOutputs({binary:f,fallback:String(!d)}),d&&e.setOutput(`cache-key`,`rodlog-v2-${process.env.RUNNER_OS}-${process.env.RUNNER_ARCH}-${i(a(d))}`)});export{};
 //# sourceMappingURL=setup-rodlog.js.map
