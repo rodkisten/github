@@ -112,6 +112,13 @@ runs:
         permission-pull-requests: ${{ inputs.permission-pull-requests }}
         permission-actions: ${{ inputs.permission-actions }}
         permission-issues: ${{ inputs.permission-issues }}
+    - name: 🌈 Restore Rodlog binary cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.tool_cache }}/rodlog
+        key: rodlog-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+        restore-keys: |
+          rodlog-v1-${{ runner.os }}-${{ runner.arch }}-
     - name: 🌈 Setup rodlog
       shell: bash
       env:
