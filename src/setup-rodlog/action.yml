@@ -10,6 +10,8 @@ outputs:
     description: Absolute path to verified rodlog binary (or fallback wrapper)
   fallback:
     description: "'true' when transparent fallback wrapper was installed"
+  cache-key:
+    description: Content-addressed cache key for the verified binary
 runs:
   using: node24
   main: ../../dist/setup-rodlog.js
