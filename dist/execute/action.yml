@@ -112,6 +112,11 @@ runs:
         permission-pull-requests: ${{ inputs.permission-pull-requests }}
         permission-actions: ${{ inputs.permission-actions }}
         permission-issues: ${{ inputs.permission-issues }}
+    - name: 🌈 Setup rodlog
+      shell: bash
+      env:
+        ACTION_ROOT: ${{ github.action_path }}
+      run: node "$ACTION_ROOT/../../dist/setup-rodlog.js" || echo '::warning::Rodlog setup failed; using native execution'
     - id: execute
       shell: bash
       working-directory: ${{ inputs.working-directory }}
