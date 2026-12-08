@@ -13,7 +13,8 @@
     "actions:check": "node scripts/generate-public-actions.mjs --check",
     "actions:style": "node scripts/style-actions.mjs --write && npm run actions:generate",
     "actions:style:check": "node scripts/style-actions.mjs --check",
-    "test:standards": "npm --prefix packages/code-standards ci --no-audit --no-fund && npm --prefix packages/code-standards test"
+    "test:standards": "npm --prefix packages/code-standards test",
+    "setup:standards": "npm --prefix packages/code-standards ci --ignore-scripts --no-audit --no-fund"
   },
   "dependencies": {
     "@actions/core": "^3.0.1",
