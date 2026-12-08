@@ -42,5 +42,5 @@ if [[ "$INSTALL" != false && "$PM" != none ]]; then
   run_logged "$PM" "${args[@]}"
 fi
 if [[ "$LANGUAGE" == javascript ]]; then
-  ROD_EXEC_TOKEN="$token" run_logged node "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/dist/execute-js.js"
+  ROD_EXEC_TOKEN="$token" node "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/dist/execute-js.js"
 elif [[ -n "$FILE" ]]; then run_logged bash -e -o pipefail -- "$FILE"; else run_logged bash -e -o pipefail -c "$SCRIPT"; fi
