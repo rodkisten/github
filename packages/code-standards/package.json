@@ -21,7 +21,8 @@
     "./package.json": "./package.json",
     "./init/workspaces": "./init/workspaces.mjs",
     "./init/workspace-plan": "./init/workspace-plan.mjs",
-    "./oxlint/browser": "./oxlint/browser.json"
+    "./oxlint/browser": "./oxlint/browser.json",
+    "./morph": "./morph/engine.mjs"
   },
   "files": [
     "oxlint",
@@ -31,7 +32,8 @@
     "bin",
     "quality",
     "init",
-    "tools"
+    "tools",
+    "morph"
   ],
   "dependencies": {
     "jscpd": "4.0.5",

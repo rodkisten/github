@@ -20,6 +20,11 @@ import { formatReport } from '../architecture/reporter.mjs';
 async function main() {
   const command = process.argv[2];
 
+  if (command === 'morph') {
+    const { runMorph } = await import('../morph/command.mjs');
+    return runMorph(process.argv.slice(3));
+  }
+
   if (command === 'graph' || command === 'cycles') {
     const { runGraph } = await import('../architecture/graph-command.mjs');
     return runGraph(command, process.argv.slice(3));
