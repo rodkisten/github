@@ -145,6 +145,30 @@ jobs:
           results-file: ${{ runner.temp }}/rod-format-results.json
           commit-files-path: ${{ runner.temp }}/rod-format-commit.json
 
+      - name: 🛡️ Reject syntactically invalid formatting
+        if: steps.policy.outputs.mode == 'fix'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import { execFileSync } from "node:child_process";
+          import { readFileSync } from "node:fs";
+          import { createRequire } from "node:module";
+          import { join } from "node:path";
+          const require = createRequire(join(process.env.RUNNER_TEMP, "rod-format-tools", "package.json"));
+          const { parseSync } = require("oxc-parser");
+          const files = execFileSync("git", ["diff", "--name-only", "--diff-filter=AM", "-z", "HEAD"], { encoding: "utf8" }).split("\0").filter(Boolean);
+          for (const file of files) {
+            if (!/\.(?:[cm]?[jt]s|[jt]sx)$/.test(file)) continue;
+            const before = execFileSync("git", ["show", "HEAD:" + file], { encoding: "utf8" });
+            const after = readFileSync(file, "utf8");
+            for (const [phase, source] of [["before", before], ["after", after]]) {
+              const { errors } = parseSync(file, source);
+              if (errors.length) throw new Error(`Syntax guard rejected ${phase}: ${file}`);
+            }
+          }
+          JS
+
       - name: 📝 Commit formatting with Orbot
         id: commit
         if: steps.policy.outputs.mode == 'fix' && inputs.publish != 'artifact' && steps.app.outcome == 'success' && steps.formatted.outputs.changed-files != '[]'
