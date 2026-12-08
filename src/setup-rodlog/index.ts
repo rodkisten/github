@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { runAction } from '../utils/action.js';
 import { resolveRodlog } from '../utils/rodlog.js';
 
@@ -52,4 +52,5 @@ runAction('Setup rodlog', async ({ core, utils, logger }) => {
   }
   core.addPath(dirname(target));
   utils.setOutputs({ binary: target, fallback: String(!binary) });
+  if (binary) core.setOutput('cache-key', `rodlog-v2-${process.env.RUNNER_OS}-${process.env.RUNNER_ARCH}-${basename(dirname(binary))}`);
 });
