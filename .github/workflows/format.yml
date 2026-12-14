@@ -77,6 +77,9 @@ jobs:
             echo "mode=check" >> "$GITHUB_OUTPUT"
           elif [[ "$PUBLISH" == artifact ]]; then
             echo "mode=fix" >> "$GITHUB_OUTPUT"
+          elif [[ "$PUBLISH" != artifact ]]; then
+            echo "::notice::Aegis: direct formatter publication temporarily disabled until guarded commit runtime is validated."
+            echo "mode=check" >> "$GITHUB_OUTPUT"
           elif [[ "$PR_FROM_FORK" == true || "$HAS_APP_ID" != true || "$HAS_APP_KEY" != true ]]; then
             echo "::notice::Orbot credentials unavailable or fork PR: check-only, no bot fallback."
             echo "mode=check" >> "$GITHUB_OUTPUT"
