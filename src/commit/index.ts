@@ -18,6 +18,7 @@ runAction('App-Authored Commit', async ({ step, logger, git, octoKit, utils, sty
       message: { required: true },
       files: { default: '' },
       'files-path': { default: '' },
+      'expected-head-sha': { default: '' },
       'author-name': { default: 'Rod GitHub App' },
       'author-email': { default: 'github-actions[bot]@users.noreply.github.com' },
     });
@@ -54,6 +55,7 @@ runAction('App-Authored Commit', async ({ step, logger, git, octoKit, utils, sty
     base: inputs.base,
     message: inputs.message,
     files: inputs.fileChanges,
+    ...(inputs['expected-head-sha'] ? { expectedHeadSha: inputs['expected-head-sha'] } : {}),
     authorName: inputs['author-name'],
     authorEmail: inputs['author-email'],
     })
