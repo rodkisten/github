@@ -132,6 +132,7 @@ export interface CommitTreeOptions {
   files?: GitFileEntry[];
   workspacePaths?: string[];
   createBranchIfMissing?: boolean;
+  expectedHeadSha?: string;
 }
 
 export async function commitViaGitDatabase(
@@ -149,12 +150,19 @@ export async function commitViaGitDatabase(
     files,
     workspacePaths,
     createBranchIfMissing = true,
+    expectedHeadSha,
   } = options;
 
   let parentSha: string;
   let createdBranch = false;
 
-  if (createBranchIfMissing) {
+  if (expectedHeadSha !== undefined) {
+    if (!/^[a-f0-9]{40}$/.test(expectedHeadSha)) throw new Error('INVALID_EXPECTED_HEAD_SHA');
+    const existing = await getBranchSha(octokit, owner, repo, branch);
+    if (!existing) throw new Error(`BRANCH_DELETED: ${branch}`);
+    if (existing !== expectedHeadSha) throw new Error(`HEAD_MISMATCH: expected ${expectedHeadSha}, actual ${existing}`);
+    parentSha = existing;
+  } else if (createBranchIfMissing) {
     const ensured = await logger.spin(`Resolving branch "${branch}" from "${base}"`, () =>
       ensureBranchRef(octokit, owner, repo, branch, base)
     );
@@ -261,6 +269,11 @@ export async function commitViaGitDatabase(
       committer: { name: authorName, email: authorEmail },
     })
   );
+
+  if (expectedHeadSha !== undefined) {
+    const current = await getBranchSha(octokit, owner, repo, branch);
+    if (current !== parentSha) throw new Error(`HEAD_MISMATCH: expected ${parentSha}, actual ${current ?? 'missing'}`);
+  }
 
   await logger.spin(`Updating ref heads/${branch}`, () =>
     octokit.rest.git.updateRef({
