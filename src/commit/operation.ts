@@ -11,6 +11,7 @@ export interface AtomicCommitOptions {
   files: FileChange[];
   authorName: string;
   authorEmail: string;
+  expectedHeadSha?: string;
 }
 
 export interface AtomicCommitResult {
@@ -35,7 +36,8 @@ export async function createAtomicCommit(
       authorName,
       authorEmail,
       files,
-      createBranchIfMissing: true,
+      createBranchIfMissing: options.expectedHeadSha === undefined,
+      ...(options.expectedHeadSha !== undefined ? { expectedHeadSha: options.expectedHeadSha } : {}),
     });
 
     return {
