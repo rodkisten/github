@@ -141,6 +141,7 @@ Runtime: `composite`
 | `token` | No |  | GitHub App installation token with contents write permission |
 | `branch` | Yes |  | Target branch to create or update |
 | `base` | No |  | Base branch for creating a new target branch |
+| `expected-head-sha` | No |  | Exact existing branch HEAD required for publication |
 | `message` | Yes |  | Commit message |
 | `files` | No |  | JSON array of {path, content, encoding?} file changes |
 | `files-path` | No |  | Path to JSON array of file changes; preferred for large repositories |

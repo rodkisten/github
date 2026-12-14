@@ -20,6 +20,9 @@ inputs:
   base:
     description: Base branch for creating a new target branch
     required: false
+  expected-head-sha:
+    description: Exact existing branch HEAD required for publication
+    required: false
   message:
     description: Commit message
     required: true
@@ -79,6 +82,7 @@ runs:
         ROD_INPUT_TOKEN: ${{ steps.auth.outputs.token || inputs.token }}
         ROD_INPUT_BRANCH: ${{ inputs.branch }}
         ROD_INPUT_BASE: ${{ inputs.base }}
+        ROD_INPUT_EXPECTED_HEAD_SHA: ${{ inputs.expected-head-sha }}
         ROD_INPUT_MESSAGE: ${{ inputs.message }}
         ROD_INPUT_FILES: ${{ inputs.files }}
         ROD_INPUT_FILES_PATH: ${{ inputs.files-path }}
