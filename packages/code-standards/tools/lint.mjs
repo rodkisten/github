@@ -1,8 +1,9 @@
-import { createRequire } from 'node:module';
-import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { resolveBinary } from './resolve-binary.mjs';
+import { runComplexityCommand } from "./complexity-command.mjs";
+import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { resolveBinary } from "./resolve-binary.mjs";
 import {
   BASELINE_FILE,
   fingerprint,
@@ -10,25 +11,27 @@ import {
   compareFingerprints,
   readBaseline,
   saveBaseline,
-} from './lint-baseline.mjs';
+} from "./lint-baseline.mjs";
 
-import { guardBaseline } from './lint-baseline-guard.mjs';
+import { guardBaseline } from "./lint-baseline-guard.mjs";
 
 export function runLint(args = []) {
-  if (args.includes('--guard-baseline')) {
-    if (args.length !== 2 || args[0] !== '--guard-baseline') {
-      throw new Error('Usage: lint --guard-baseline <git-ref>');
+  if (args.includes("--ratchet-ref")) {
+    return runComplexityCommand(args);
+  }
+
+  if (args.includes("--guard-baseline")) {
+    if (args.length !== 2 || args[0] !== "--guard-baseline") {
+      throw new Error("Usage: lint --guard-baseline <git-ref>");
     }
 
     return guardBaseline(args[1]);
   }
 
-  if (args.length === 1 && ['--version', '-V'].includes(args[0])) {
-    const result = spawnSync(
-      resolveBinary('oxlint'),
-      ['--version'],
-      { stdio: 'inherit' },
-    );
+  if (args.length === 1 && ["--version", "-V"].includes(args[0])) {
+    const result = spawnSync(resolveBinary("oxlint"), ["--version"], {
+      stdio: "inherit",
+    });
 
     if (result.error) throw result.error;
 
@@ -38,12 +41,13 @@ export function runLint(args = []) {
 
   const options = new Set(args);
 
-  if (options.has('--help') || options.has('-h')) {
+  if (options.has("--help") || options.has("-h")) {
     console.log(`
 Rod Standards · Oxlint
 
   lint                    Check against baseline
   lint --guard-baseline <git-ref>  Reject baseline growth
+  lint --ratchet-ref <git-ref> [--json]  Supplemental complexity gate
   lint --full             Ignore baseline
   lint --write-baseline   Create initial baseline
   lint --update-baseline  Remove resolved debt
@@ -62,18 +66,18 @@ Exit codes:
   }
 
   const nativeFlags = [
-    '--type-aware',
-    '--fix',
-    '--fix-suggestions',
-    '--fix-dangerously',
+    "--type-aware",
+    "--fix",
+    "--fix-suggestions",
+    "--fix-dangerously",
   ];
 
   const supported = new Set([
     ...nativeFlags,
-    '--full',
-    '--json',
-    '--write-baseline',
-    '--update-baseline',
+    "--full",
+    "--json",
+    "--write-baseline",
+    "--update-baseline",
   ]);
 
   for (const arg of args) {
@@ -82,48 +86,45 @@ Exit codes:
     }
   }
 
-  const create = options.has('--write-baseline');
-  const update = options.has('--update-baseline');
-  const full = options.has('--full');
-  const json = options.has('--json');
+  const create = options.has("--write-baseline");
+  const update = options.has("--update-baseline");
+  const full = options.has("--full");
+  const json = options.has("--json");
 
   if ([create, update, full].filter(Boolean).length > 1) {
-    throw new Error('Conflicting baseline modes');
+    throw new Error("Conflicting baseline modes");
   }
 
   const fixFlags = nativeFlags.filter(
-    flag => flag.startsWith('--fix') && options.has(flag),
+    (flag) => flag.startsWith("--fix") && options.has(flag),
   );
 
   if (fixFlags.length > 1) {
-    throw new Error('Conflicting autofix modes');
+    throw new Error("Conflicting autofix modes");
   }
 
   if (fixFlags.length && (create || update)) {
-    throw new Error('Autofix cannot modify the baseline');
+    throw new Error("Autofix cannot modify the baseline");
   }
 
   const path = resolve(BASELINE_FILE);
 
   if (create && existsSync(path)) {
-    throw new Error('Baseline already exists');
+    throw new Error("Baseline already exists");
   }
 
   if (update && !existsSync(path)) {
-    throw new Error('Baseline does not exist');
+    throw new Error("Baseline does not exist");
   }
 
   const env = { ...process.env };
 
-  if (options.has('--type-aware')) {
-    const require = createRequire(
-      resolveBinary('oxlint-tsgolint', 'tsgolint'),
-    );
+  if (options.has("--type-aware")) {
+    const require = createRequire(resolveBinary("oxlint-tsgolint", "tsgolint"));
 
     const platform = `${process.platform}-${process.arch}`;
-    const executable = process.platform === 'win32'
-      ? 'tsgolint.exe'
-      : 'tsgolint';
+    const executable =
+      process.platform === "win32" ? "tsgolint.exe" : "tsgolint";
 
     env.OXLINT_TSGOLINT_PATH = require.resolve(
       `@oxlint-tsgolint/${platform}/${executable}`,
@@ -133,15 +134,15 @@ Exit codes:
   const started = performance.now();
 
   const result = spawnSync(
-    resolveBinary('oxlint'),
+    resolveBinary("oxlint"),
     [
-      '--format',
-      'json',
-      ...nativeFlags.filter(flag => options.has(flag)),
-      '.',
+      "--format",
+      "json",
+      ...nativeFlags.filter((flag) => options.has(flag)),
+      ".",
     ],
     {
-      encoding: 'utf8',
+      encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
       env,
     },
@@ -166,45 +167,38 @@ Exit codes:
   }
 
   if (!Array.isArray(raw.diagnostics)) {
-    throw new Error('Missing Oxlint diagnostics');
+    throw new Error("Missing Oxlint diagnostics");
   }
 
   const diagnostics = raw.diagnostics;
 
   for (const diagnostic of diagnostics) {
     if (
-      typeof diagnostic.filename !== 'string' ||
-      typeof diagnostic.code !== 'string' ||
-      !['error', 'warning'].includes(diagnostic.severity)
+      typeof diagnostic.filename !== "string" ||
+      typeof diagnostic.code !== "string" ||
+      !["error", "warning"].includes(diagnostic.severity)
     ) {
-      throw new Error(
-        `Unsupported Oxlint diagnostic: ${diagnostic.message}`,
-      );
+      throw new Error(`Unsupported Oxlint diagnostic: ${diagnostic.message}`);
     }
   }
 
   const errors = diagnostics.filter(
-    diagnostic => diagnostic.severity === 'error',
+    (diagnostic) => diagnostic.severity === "error",
   );
 
   const warnings = diagnostics.filter(
-    diagnostic => diagnostic.severity === 'warning',
+    (diagnostic) => diagnostic.severity === "warning",
   );
 
   if (result.status === 1 && errors.length === 0) {
-    throw new Error('Oxlint failed without error diagnostics');
+    throw new Error("Oxlint failed without error diagnostics");
   }
 
-  const keys = errors.map(
-    diagnostic => fingerprint(diagnostic),
-  );
+  const keys = errors.map((diagnostic) => fingerprint(diagnostic));
 
   const current = countFingerprints(keys);
 
-  const baseline =
-    !full && existsSync(path)
-      ? readBaseline(path)
-      : {};
+  const baseline = !full && existsSync(path) ? readBaseline(path) : {};
 
   const comparison = compareFingerprints(keys, baseline);
 
@@ -228,11 +222,11 @@ Exit codes:
 
   const introduced = create
     ? []
-    : comparison.introduced.map(index => errors[index]);
+    : comparison.introduced.map((index) => errors[index]);
 
   const report = {
     schemaVersion: 1,
-    tool: 'oxlint',
+    tool: "oxlint",
     ok: introduced.length === 0,
     summary: {
       total: diagnostics.length,
@@ -257,17 +251,15 @@ Exit codes:
     }
 
     if (introduced.length > 20) {
-      console.log(
-        `... ${introduced.length - 20} additional violations`,
-      );
+      console.log(`... ${introduced.length - 20} additional violations`);
     }
 
     console.log(
       `Oxlint · ${report.summary.known} known · ` +
-      `${report.summary.introduced} new · ` +
-      `${report.summary.resolved} resolved · ` +
-      `${report.summary.warnings} warnings · ` +
-      `${report.summary.durationMs}ms`,
+        `${report.summary.introduced} new · ` +
+        `${report.summary.resolved} resolved · ` +
+        `${report.summary.warnings} warnings · ` +
+        `${report.summary.durationMs}ms`,
     );
   }
 

@@ -190,3 +190,25 @@ dependency architecture and other blocking rules retain
 their existing enforcement.
 
 Do not globally promote advisory lint warnings to errors.
+
+## Complexity ratchet CLI
+
+Run the supplemental complexity regression gate:
+
+    rod-standards lint --ratchet-ref origin/main
+    rod-standards lint --ratchet-ref origin/main --json
+
+Exit codes: 0 passed, 1 regression or unresolved
+diagnostic, 2 execution or reference error.
+
+The caller must provide a trusted base revision.
+CI must use the protected previous revision rather
+than a candidate reference selected by the change.
+
+This command compares changed sources using the
+isolated standard complexity policy. It does not
+replace the effective project lint configuration,
+modify baselines, or exempt native lint errors.
+
+Run the ordinary lint and other project gates
+independently.
