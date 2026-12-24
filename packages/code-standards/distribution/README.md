@@ -172,3 +172,25 @@ unresolved and must not be silently accepted.
 The inventory is not yet a production lint exemption.
 The CLI and CI must validate trusted reference revisions
 before applying ratchet decisions.
+
+### Reference comparison contract
+
+Resolve the comparison reference to an immutable Git commit
+and require it to be an ancestor of the candidate HEAD.
+
+Reference sources are read from Git objects rather than
+the candidate working directory.
+
+Both native diagnostic snapshots must originate from the
+same Oxlint version and effective complexity policy.
+
+The report comparator handles complexity diagnostics only.
+All other lint diagnostics remain subject to existing gates.
+
+The caller must establish the trusted reference and compute
+the policy digest from the effective configuration. Matching
+caller-provided metadata alone does not establish trust.
+
+Unresolved current complexity diagnostics remain blocking.
+No baseline mutation or production lint exemption is
+introduced by this comparison layer.
