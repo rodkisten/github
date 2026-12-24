@@ -1,4 +1,4 @@
-name: Prepare federated module publication
+name: 🧩 · Prepare federated module publication
 description: Package, archive and retain immutable module assets before deployment
 inputs:
   module:
@@ -44,7 +44,8 @@ runs:
     - uses: actions/setup-node@v4
       with:
         node-version: '24'
-    - name: 📦 Package module
+      name: 🪄 · setup-node
+    - name: 🧩 · Package module
       id: package
       shell: bash
       env:
@@ -57,7 +58,7 @@ runs:
         ROD_INPUT_DESTINATION: ${{ inputs.destination }}
         ROD_INPUT_EXPOSES: ${{ inputs.exposes }}
       run: node "$ROD_ACTION_PATH/../../scripts/run-action.mjs" package-module
-    - name: ♻️ Retain previous modules
+    - name: 🧩 · Retain previous modules
       id: retain
       shell: bash
       env:
@@ -69,7 +70,7 @@ runs:
         ROD_INPUT_COUNT: ${{ inputs.count }}
         ROD_INPUT_TOKEN: ${{ inputs.token }}
       run: node "$ROD_ACTION_PATH/../../scripts/run-action.mjs" retain-modules
-    - name: Stage current module
+    - name: 🧩 · Stage current module
       shell: bash
       env:
         MODULE: ${{ inputs.module }}
@@ -80,14 +81,14 @@ runs:
         mkdir -p "$stage/$MODULE"
         cp -a "$DESTINATION/modules/$MODULE/$SHA" "$stage/$MODULE/"
         echo "ROD_MODULE_ARCHIVE=$stage" >> "$GITHUB_ENV"
-    - name: 🗄️ Archive current module
+    - name: 🧩 · Archive current module
       uses: actions/upload-artifact@v4
       with:
         name: ${{ inputs.module }}-${{ inputs.lane }}-module-${{ inputs.sha }}
         path: ${{ env.ROD_MODULE_ARCHIVE }}/
         retention-days: 30
         if-no-files-found: error
-    - name: Clean archive staging
+    - name: 🧹 · Clean archive staging
       if: always()
       shell: bash
       run: |

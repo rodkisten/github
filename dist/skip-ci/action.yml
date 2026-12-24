@@ -1,4 +1,4 @@
-name: ⏭️ Skip CI decision
+name: 🏖️ · Skip CI decision
 description: Decide whether expensive CI jobs should be skipped while leaving a successful gate
 inputs:
   commit-message:

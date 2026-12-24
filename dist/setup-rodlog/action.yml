@@ -1,4 +1,4 @@
-name: 🌈 Setup rodlog
+name: 🦫 · Setup rodlog
 description: Install the published rodlog binary with SHA-256 verification
 inputs:
   release-base:

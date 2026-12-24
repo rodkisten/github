@@ -1,4 +1,4 @@
-name: Retain federated modules
+name: 🧩 · Retain federated modules
 description: Restore previous immutable modules from artifacts in the same deployment lane
 inputs:
   module:

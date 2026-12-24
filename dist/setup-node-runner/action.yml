@@ -1,4 +1,4 @@
-name: 🟩 Setup Node Workspace Runner
+name: 🪄 · Setup Node Workspace Runner
 description: Node 24 TypeScript runner for verifying Node runtime and installing dependencies
 inputs:
   node-version:

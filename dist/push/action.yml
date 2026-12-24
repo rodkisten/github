@@ -1,4 +1,4 @@
-name: Push Git changes
+name: 🦎 · Push Git changes
 description: Execute a GitHub operation with optional automatic App authentication
 inputs:
   app-id:
@@ -29,6 +29,7 @@ runs:
           echo "::error::Provide app-id and private-key together, or token"
           exit 1
         fi
+      name: 🧭 · if [[ "$HAS_ID" != "$HAS_KEY" || ( "$HAS
     - id: auth
       if: inputs.app-id != '' && inputs.private-key != ''
       uses: actions/create-github-app-token@v2
@@ -36,6 +37,7 @@ runs:
         app-id: ${{ inputs.app-id }}
         private-key: ${{ inputs.private-key }}
         permission-contents: write
+      name: 🪪 · auth
     - shell: bash
       env:
         GH_TOKEN: ${{ steps.auth.outputs.token || inputs.token }}
@@ -47,3 +49,4 @@ runs:
         set -euo pipefail
         git check-ref-format --branch "$TARGET_BRANCH" >/dev/null
         git -C "$WORK_DIR" -c credential.helper= -c 'credential.helper=!gh auth git-credential' -c http.extraheader= -c "http.$SERVER_URL/.extraheader=" push "$SERVER_URL/$TARGET_REPO.git" "HEAD:refs/heads/$TARGET_BRANCH"
+      name: 🧭 · set -euo pipefail

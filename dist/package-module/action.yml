@@ -1,4 +1,4 @@
-name: Package federated module
+name: 🧩 · Package federated module
 description: Package a built remote into immutable assets and generate discovery
 inputs:
   module:
@@ -38,6 +38,7 @@ runs:
     - uses: actions/setup-node@v4
       with:
         node-version: '24'
+      name: 🪄 · setup-node
     - id: package
       shell: bash
       env:
@@ -52,3 +53,4 @@ runs:
         ROD_INPUT_CLOUDFLARE_HEADERS: ${{ inputs.cloudflare-headers }}
         ROD_ACTION_PATH: ${{ github.action_path }}
       run: node "$ROD_ACTION_PATH/../../scripts/run-action.mjs" package-module
+      name: 🧩 · package
