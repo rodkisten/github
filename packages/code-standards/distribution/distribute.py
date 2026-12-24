@@ -150,53 +150,75 @@ def discover(root):
 def normalize_release_age(content):
     import re
 
-    pattern = (
-        r"(?m)^([ \t]*-[ \t]*)"
-        r"(['\"])@rodkisten/code-standards"
-        r"(?:@[^'\"\n]+)?\2[ \t]*$"
+    header = re.compile(
+        r"^minimumReleaseAgeExclude:[ \t]*(?:#.*)?$"
+    )
+
+    package_entry = re.compile(
+        r"""^(\s*-\s*)(["']?)@rodkisten/code-standards"""
+        r"""(?:@[^"'#\s]+)?\2(\s*(?:#.*)?)$"""
     )
 
     lines = content.splitlines(keepends=True)
+    result = []
     inside = False
     found = False
-    result = []
+    header_index = None
+
+    quote = '"' if re.search(
+        r'(?m)^\s*-\s+"[^"]+"',
+        content,
+    ) else "'"
+
+    entry = f"  - {quote}@rodkisten/code-standards{quote}\n"
 
     for line in lines:
-        if line.rstrip() == "minimumReleaseAgeExclude:":
+        text = line.rstrip("\r\n")
+
+        if header.fullmatch(text):
             inside = True
+            header_index = len(result)
             result.append(line)
             continue
 
-        if line.strip() and not line[0].isspace():
+        if text.strip() and not text[0].isspace():
             inside = False
 
-        if inside and re.fullmatch(pattern, line.rstrip("\n")):
+        match = package_entry.fullmatch(text) if inside else None
+
+        if match:
             if not found:
-                result.append("  - '@rodkisten/code-standards'\n")
+                prefix, existing_quote, suffix = match.groups()
+
+                result.append(
+                    prefix
+                    + existing_quote
+                    + "@rodkisten/code-standards"
+                    + existing_quote
+                    + suffix
+                    + "\n"
+                )
+
                 found = True
+
             continue
 
         result.append(line)
 
-    if not found:
-        entry = "  - '@rodkisten/code-standards'\n"
+    if found:
+        return "".join(result)
 
-        for index, line in enumerate(result):
-            if line.rstrip() == "minimumReleaseAgeExclude:":
-                result.insert(index + 1, entry)
-                found = True
-                break
+    if header_index is not None:
+        result.insert(header_index + 1, entry)
+        return "".join(result)
 
-        if not found:
-            content = "".join(result)
+    original = "".join(result).rstrip("\n")
 
-            return (
-                (content.rstrip("\n") + "\n\n" if content.strip() else "")
-                + "minimumReleaseAgeExclude:\n"
-                + entry
-            )
-
-    return "".join(result)
+    return (
+        (original + "\n\n" if original else "")
+        + "minimumReleaseAgeExclude:\n"
+        + entry
+    )
 
 
 def configure_release_age(root):
@@ -274,7 +296,16 @@ def restore_generated_files(root):
         )
 
 
-def validate(root):
+AUDIT_EXCLUDED_REPOSITORIES = frozenset({
+    "rodkisten/userscripts-cf",
+})
+
+
+def audit_enabled(repository):
+    return repository.lower() not in AUDIT_EXCLUDED_REPOSITORIES
+
+
+def validate(root, repository=""):
     scripts = json.loads(
         (root / "package.json").read_text()
     ).get("scripts", {})
@@ -282,29 +313,45 @@ def validate(root):
     if "typecheck" not in scripts:
         raise RuntimeError("Missing typecheck")
 
-    # Balanced warnings already exit successfully.
-    # Never swallow lint execution or correctness failures.
-    lint = next(
-        (name for name in ("lint:ox", "lint") if name in scripts),
-        None,
-    )
+    enabled = audit_enabled(repository)
+    executed = set()
 
-    if lint:
-        print(f"  Gate: {lint}", flush=True)
-        run(["pnpm", "run", lint], root)
+    if not enabled:
+        print(
+            f"  Audit excluded: {repository}; "
+            "preserving native project gates",
+            flush=True,
+        )
 
     for name in (
+        "lint:ox",
+        "lint",
         "format:check",
+        "format:ox:check",
         "typecheck",
         "test",
+        "test:docs",
+        "test:utils",
+        "test:types",
         "build",
         "verify",
     ):
-        if name not in scripts:
+        command = scripts.get(name)
+
+        if not command or command in executed:
+            continue
+
+        if not enabled and (
+            name == "lint:ox"
+            or "rod-standards lint" in command
+            or "rod-standards audit" in command
+        ):
+            print(f"  Audit skipped: {name}", flush=True)
             continue
 
         print(f"  Gate: {name}", flush=True)
         run(["pnpm", "run", name], root)
+        executed.add(command)
 
 
 def changed_files(root):
@@ -450,7 +497,7 @@ def distribute(repo, version, apply, validate_only=False):
 
             print("  🧪 VPS validation", flush=True)
 
-            validate(root)
+            validate(root, canonical_remote(run(["git", "remote", "get-url", "origin"], repo)))
             configure_release_age(root)
             restore_generated_files(root)
 

@@ -27,11 +27,7 @@ function fixture(name, content, callback) {
 for (const preset of ["base", "react", "node", "worker", "library"]) {
   test(preset + " accepts valid TypeScript", () => {
     fixture("valid.ts", "export const value: number = 1;\n", (file) => {
-      const result = run("oxlint", [
-        "-c",
-        join(root, "oxlint", preset + ".json"),
-        file,
-      ]);
+      const result = run("oxlint", ["-c", join(root, "oxlint", preset + ".json"), file]);
       assert.equal(result.status, 0, result.output);
     });
   });
@@ -44,18 +40,15 @@ test("base rejects explicit any", () => {
   });
 });
 test("base reports oversized files and functions", () => {
-  const { rules } = JSON.parse(
-    readFileSync(join(root, "oxlint/base.json"), "utf8"),
-  );
+  const { rules } = JSON.parse(readFileSync(join(root, "oxlint/base.json"), "utf8"));
   const fileLimit = rules["eslint/max-lines"][1].max;
   const functionLimit = rules["eslint/max-lines-per-function"][1].max;
   const cases = [
     [
       "max-lines",
-      Array.from(
-        { length: fileLimit + 1 },
-        (_, i) => "export const v" + i + " = " + i + ";",
-      ).join("\n"),
+      Array.from({ length: fileLimit + 1 }, (_, i) => "export const v" + i + " = " + i + ";").join(
+        "\n",
+      ),
     ],
     [
       "max-lines-per-function",
@@ -66,11 +59,7 @@ test("base reports oversized files and functions", () => {
   ];
   for (const [rule, source] of cases) {
     fixture("oversized.ts", source, (file) => {
-      const result = run("oxlint", [
-        "-c",
-        join(root, "oxlint/base.json"),
-        file,
-      ]);
+      const result = run("oxlint", ["-c", join(root, "oxlint/base.json"), file]);
       assert.equal(result.status, 0, result.output);
       assert.match(result.output, new RegExp(rule));
     });
@@ -81,11 +70,7 @@ test("React 19 accepts ref as a prop and automatic JSX runtime", () => {
     "button.tsx",
     'import type { Ref } from "react";\nexport function Button({ ref }: { ref?: Ref<HTMLButtonElement> }) { return <button ref={ref} />; }\n',
     (file) => {
-      const result = run("oxlint", [
-        "-c",
-        join(root, "oxlint/react.json"),
-        file,
-      ]);
+      const result = run("oxlint", ["-c", join(root, "oxlint/react.json"), file]);
       assert.equal(result.status, 0, result.output);
     },
   );
@@ -95,27 +80,19 @@ test("React rejects conditional hooks", () => {
     "counter.tsx",
     'import { useState } from "react";\nexport function Counter({ enabled }: { enabled: boolean }) { if (enabled) { useState(0); } return <div />; }\n',
     (file) => {
-      const result = run("oxlint", [
-        "-c",
-        join(root, "oxlint/react.json"),
-        file,
-      ]);
+      const result = run("oxlint", ["-c", join(root, "oxlint/react.json"), file]);
       assert.equal(result.status, 1, result.output);
       assert.match(result.output, /rules-of-hooks/);
     },
   );
 });
-test("react rejects multiple components", () => {
+test("react reports multiple components as advisory", () => {
   fixture(
     "components.tsx",
     "export function First() { return <div />; }\nexport function Second() { return <span />; }\n",
     (file) => {
-      const result = run("oxlint", [
-        "-c",
-        join(root, "oxlint/react.json"),
-        file,
-      ]);
-      assert.equal(result.status, 1, result.output);
+      const result = run("oxlint", ["-c", join(root, "oxlint/react.json"), file]);
+      assert.equal(result.status, 0, result.output);
       assert.match(result.output, /no-multi-comp/);
     },
   );

@@ -37,8 +37,10 @@ jobs:
           scope: '@rodkisten'
 
       - name: 🐿️ · Install dependencies
-        run: |
-          npm install --no-save --package-lock=false oxlint oxfmt
+        run: |-
+          npm ci --no-audit --no-fund
+      - name: 🕵️ · Validate distribution policy
+        run: python3 -m unittest discover -s distribution -p 'test_*.py' -v
 
       - name: 🧩 · Validate package
         run: npm test

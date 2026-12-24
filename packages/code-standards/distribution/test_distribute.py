@@ -65,10 +65,7 @@ class ValidationTests(unittest.TestCase):
             for call in run.call_args_list
         ]
 
-        self.assertEqual(names, [
-            "lint:ox", "format:check",
-            "typecheck", "test", "build", "verify",
-        ])
+        self.assertEqual(names, ['lint:ox', 'lint', 'format:check', 'typecheck', 'test', 'build', 'verify'])
 
     def test_typecheck_failure_blocks_build(self):
         self.scripts("typecheck", "build")

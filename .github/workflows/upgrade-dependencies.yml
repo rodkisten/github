@@ -36,6 +36,8 @@ jobs:
           npx --yes npm-check-updates@latest --target latest -u
           npm install
           npm update
+      - name: 🐿️ · Install code standards dependencies
+        run: npm --prefix packages/code-standards ci --no-audit --no-fund
       - name: 🏭 · Validate TypeScript and build
         run: |
           npm run typecheck

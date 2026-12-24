@@ -65,3 +65,28 @@ Version 0.8.1: Orb, Shell and Uai were published in the earlier distribution att
 - Add regression tests for SVG exclusion, validation policy, concurrency and partial failures; handle SVG-only changes without an empty commit.
 - Enforce the verify/typecheck contract and distinguish lint violations from execution errors.
 - Scope registry credentials to distribution jobs.
+
+## Repository audit exclusions
+
+`rodkisten/userscripts-cf` is excluded from centralized
+lint audits during standards distribution.
+
+Its native lint, formatting, typecheck, test, build,
+and verification scripts remain enabled.
+
+Dependency distribution and audit eligibility are
+independent policies. Exclusion must not modify
+project baselines or disable functional validation.
+
+## Differential lint status
+
+The differential comparator is experimental and covered
+by unit tests. It is not used to bypass native project
+gates during distribution.
+
+Existing committed lint baselines remain supported.
+Distribution does not create or expand consumer baselines.
+
+The userscripts-cf repository is excluded from central
+lint auditing by canonical repository identity. Native
+functional project gates remain mandatory.

@@ -25,6 +25,6 @@ jobs:
           node-version: '24'
         name: 🪄 · setup-node
       - name: 🐿️ · Install validation tools
-        run: npm install --no-save --package-lock=false oxlint oxfmt oxc-parser
+        run: npm ci --no-audit --no-fund
       - name: 🕵️ · Validate policies
         run: node --test tests/*.test.mjs
