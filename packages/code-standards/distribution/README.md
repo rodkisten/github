@@ -194,3 +194,23 @@ caller-provided metadata alone does not establish trust.
 Unresolved current complexity diagnostics remain blocking.
 No baseline mutation or production lint exemption is
 introduced by this comparison layer.
+
+### Native comparison runtime
+
+The runtime compares changed source files against an
+immutable Git reference using native Oxlint scans.
+
+Both snapshots use an isolated complexity-only policy
+and the same installed Oxlint executable.
+
+New, modified, deleted and untracked source files
+participate in the comparison. Test and generated
+sources retain the standard exemptions.
+
+This runtime is supplemental. It does not yet replace
+the effective project lint policy, consume production
+diagnostics or authorize baseline growth.
+
+CI integration must establish the trusted base revision
+and reconcile the effective project configuration before
+using the runtime to accept existing complexity debt.
