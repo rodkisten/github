@@ -94,13 +94,13 @@ Circular dependency checks remain owned by Dependency Cruiser.
 The lint baseline tracks existing errors without accepting
 new violations. It is independent of the architecture baseline.
 
-| Command | Purpose |
-| --- | --- |
-| `rod-standards lint` | Reject new errors |
-| `rod-standards lint --full` | Audit without baseline |
-| `rod-standards lint --write-baseline` | Create initial baseline |
-| `rod-standards lint --update-baseline` | Remove resolved debt |
-| `rod-standards lint --json` | Structured diagnostics |
+| Command                                | Purpose                 |
+| -------------------------------------- | ----------------------- |
+| `rod-standards lint`                   | Reject new errors       |
+| `rod-standards lint --full`            | Audit without baseline  |
+| `rod-standards lint --write-baseline`  | Create initial baseline |
+| `rod-standards lint --update-baseline` | Remove resolved debt    |
+| `rod-standards lint --json`            | Structured diagnostics  |
 
 Commit `.oxlint-baseline.json` to version control.
 
@@ -120,13 +120,13 @@ Exit codes: 0 passed, 1 lint violations, 2 execution errors.
 
 ## Type-aware lint and autofix
 
-| Command | Behavior |
-| --- | --- |
-| `rod-standards lint --type-aware` | Semantic lint |
-| `rod-standards lint --fix` | Safe automatic fixes |
+| Command                                 | Behavior                      |
+| --------------------------------------- | ----------------------------- |
+| `rod-standards lint --type-aware`       | Semantic lint                 |
+| `rod-standards lint --fix`              | Safe automatic fixes          |
 | `rod-standards lint --type-aware --fix` | Semantic lint with safe fixes |
-| `rod-standards lint --fix-suggestions` | Suggested fixes |
-| `rod-standards lint --fix-dangerously` | Potentially unsafe fixes |
+| `rod-standards lint --fix-suggestions`  | Suggested fixes               |
+| `rod-standards lint --fix-dangerously`  | Potentially unsafe fixes      |
 
 The native type-aware engine is bundled as a dependency.
 Autofix never creates or updates the lint baseline.
@@ -160,3 +160,33 @@ commit SHA for pushes.
 
 The guard does not independently protect lint configuration,
 workflow changes or tool version changes.
+
+## Balanced quality policy
+
+Size and complexity metrics are advisory.
+
+| Metric                |    Budget |
+| --------------------- | --------: |
+| Ordinary function     | 150 lines |
+| React component       | 250 lines |
+| Source file           | 600 lines |
+| Cyclomatic complexity |        20 |
+| Nesting depth         |         6 |
+| Function parameters   |         6 |
+| Nested callbacks      |         4 |
+
+Comments and blank lines do not consume line budgets.
+
+Test and fixture size exemptions do not disable
+correctness checks.
+
+Architecture budget warnings remain visible in reports
+and baseline comparisons without failing normal audits.
+
+Baseline updates continue to reject growing debt.
+
+Correctness, invalid syntax, component export policy,
+dependency architecture and other blocking rules retain
+their existing enforcement.
+
+Do not globally promote advisory lint warnings to errors.

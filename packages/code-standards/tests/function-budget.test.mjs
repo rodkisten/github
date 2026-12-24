@@ -1,45 +1,42 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test } from "node:test";
+import assert from "node:assert/strict";
 
-import {
-  inspectFunctionBudgets,
-} from '../architecture/function-budget.mjs';
+import { inspectFunctionBudgets } from "../architecture/function-budget.mjs";
 
-const body = n =>
-  'let count = 0;\n' + 'count++;\n'.repeat(n);
+const body = (n) => "let count = 0;\n" + "count++;\n".repeat(n);
 
-test('ordinary functions retain 60 line budget', () => {
+test("ordinary functions retain 150 line budget", () => {
   const result = inspectFunctionBudgets(
-    'example.tsx',
+    "example.tsx",
     `function calculate() {
-      ${body(70)}
+      ${body(170)}
       return count;
     }`,
   );
 
   assert.equal(result.length, 1);
-  assert.equal(result[0].limit, 60);
-  assert.equal(result[0].kind, 'function');
+  assert.equal(result[0].limit, 150);
+  assert.equal(result[0].kind, "function");
 });
 
-test('custom hooks retain 60 line budget', () => {
+test("custom hooks retain 150 line budget", () => {
   const result = inspectFunctionBudgets(
-    'example.tsx',
+    "example.tsx",
     `function useCounter() {
-      ${body(70)}
+      ${body(170)}
       return count;
     }`,
   );
 
-  assert.equal(result[0].limit, 60);
-  assert.equal(result[0].kind, 'hook');
+  assert.equal(result[0].limit, 150);
+  assert.equal(result[0].kind, "hook");
 });
 
-test('React 19 accepts ref as prop', () => {
+test("React 19 accepts ref as prop", () => {
   const result = inspectFunctionBudgets(
-    'example.tsx',
+    "example.tsx",
     `function Button({ ref }) {
-      ${body(70)}
+      ${body(170)}
       return <button ref={ref}>{count}</button>;
     }`,
   );
@@ -47,25 +44,25 @@ test('React 19 accepts ref as prop', () => {
   assert.deepEqual(result, []);
 });
 
-test('oversized React components are rejected', () => {
+test("oversized React components are reported", () => {
   const result = inspectFunctionBudgets(
-    'example.tsx',
+    "example.tsx",
     `const Button = () => {
-      ${body(155)}
+      ${body(270)}
       return <button>{count}</button>;
     }`,
   );
 
-  assert.equal(result[0].limit, 150);
-  assert.equal(result[0].kind, 'component');
+  assert.equal(result[0].limit, 250);
+  assert.equal(result[0].kind, "component");
 });
 
-test('memo and forwardRef preserve component budget', () => {
-  for (const wrapper of ['memo', 'React.forwardRef']) {
+test("memo and forwardRef preserve component budget", () => {
+  for (const wrapper of ["memo", "React.forwardRef"]) {
     const result = inspectFunctionBudgets(
-      'example.tsx',
+      "example.tsx",
       `const Button = ${wrapper}(() => {
-        ${body(70)}
+        ${body(170)}
         return <button>{count}</button>;
       });`,
     );
@@ -74,26 +71,26 @@ test('memo and forwardRef preserve component budget', () => {
   }
 });
 
-test('PascalCase alone does not identify a component', () => {
+test("PascalCase alone does not identify a component", () => {
   const result = inspectFunctionBudgets(
-    'example.tsx',
+    "example.tsx",
     `function Utility() {
-      ${body(70)}
+      ${body(170)}
       return count;
     }`,
   );
 
-  assert.equal(result[0].limit, 60);
+  assert.equal(result[0].limit, 150);
 });
 
-test('nested JSX callbacks do not classify outer utilities', () => {
+test("nested JSX callbacks do not classify outer utilities", () => {
   const result = inspectFunctionBudgets(
-    'example.tsx',
+    "example.tsx",
     `function Utility() {
-      ${body(70)}
+      ${body(170)}
       return items.map(item => <div>{item}</div>);
     }`,
   );
 
-  assert.equal(result[0].limit, 60);
+  assert.equal(result[0].limit, 150);
 });

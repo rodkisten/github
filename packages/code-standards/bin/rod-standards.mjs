@@ -1,62 +1,59 @@
 #!/usr/bin/env node
 
-import { parseArgs } from 'node:util';
-import { readFile } from 'node:fs/promises';
+import { parseArgs } from "node:util";
+import { readFile } from "node:fs/promises";
 import {
   normalizeDependencies,
   normalizeDuplicates,
-} from '../architecture/quality-reports.mjs';
-import { audit } from '../architecture/audit.mjs';
-import { createScope } from '../architecture/baseline-scope.mjs';
-import { scanQuality } from '../architecture/full-scan.mjs';
+} from "../architecture/quality-reports.mjs";
+import { audit } from "../architecture/audit.mjs";
+import { createScope } from "../architecture/baseline-scope.mjs";
+import { scanQuality } from "../architecture/full-scan.mjs";
 import {
   compareBaseline,
   loadBaseline,
   saveBaseline,
   tightenBaseline,
-} from '../architecture/baseline.mjs';
-import { formatReport } from '../architecture/reporter.mjs';
+} from "../architecture/baseline.mjs";
+import { formatReport } from "../architecture/reporter.mjs";
 
 async function main() {
   const command = process.argv[2];
 
-  if (command === 'graph' || command === 'cycles') {
-    const { runGraph } = await import('../architecture/graph-command.mjs');
+  if (command === "graph" || command === "cycles") {
+    const { runGraph } = await import("../architecture/graph-command.mjs");
     return runGraph(command, process.argv.slice(3));
   }
 
-  const qualityMode = ['architecture', 'duplicates'].includes(command)
-    ? command : 'both';
-  if (qualityMode !== 'both') {
-    process.argv.splice(2, 1, '--full');
+  const qualityMode = ["architecture", "duplicates"].includes(command)
+    ? command
+    : "both";
+  if (qualityMode !== "both") {
+    process.argv.splice(2, 1, "--full");
   }
 
-  if (command === 'unused') {
-    process.argv.splice(2, 1, '.', '--unused', '--unused-only');
+  if (command === "unused") {
+    process.argv.splice(2, 1, ".", "--unused", "--unused-only");
   }
 
-  if (command === 'lint') {
-    const { runLint } = await import('../tools/lint.mjs');
+  if (command === "lint") {
+    const { runLint } = await import("../tools/lint.mjs");
     return runLint(process.argv.slice(3));
   }
 
-  if (command === 'fix') {
-    const { runFix } = await import('../tools/fix.mjs');
+  if (command === "fix") {
+    const { runFix } = await import("../tools/fix.mjs");
     return runFix(process.argv.slice(3));
   }
 
-  if (command === 'format') {
-    const { runTool } = await import('../tools/run.mjs');
+  if (command === "format") {
+    const { runTool } = await import("../tools/run.mjs");
 
-    return runTool(
-      'oxfmt',
-      process.argv.slice(3),
-    );
+    return runTool("oxfmt", process.argv.slice(3));
   }
 
-  if (command === 'workspaces') {
-    const { createWorkspacePlan } =
-      await import('../init/workspace-plan.mjs');
+  if (command === "workspaces") {
+    const { createWorkspacePlan } = await import("../init/workspace-plan.mjs");
 
     const plan = await createWorkspacePlan(process.cwd());
 
@@ -64,26 +61,26 @@ async function main() {
     return;
   }
 
-  if (process.argv[2] === 'init') {
-    const { runInit } = await import('../init/command.mjs');
+  if (process.argv[2] === "init") {
+    const { runInit } = await import("../init/command.mjs");
     return runInit(process.argv.slice(3));
   }
 
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      json: { type: 'boolean' },
-      full: { type: 'boolean' },
-      unused: { type: 'boolean' },
-      'unused-only': { type: 'boolean' },
-      scanner: { type: 'string' },
-      'dependency-report': { type: 'string' },
-      'duplicates-report': { type: 'string' },
-      baseline: { type: 'string' },
-      'update-baseline': { type: 'string' },
-      'write-baseline': { type: 'string' },
-      'report-only': { type: 'boolean' },
-      help: { type: 'boolean', short: 'h' },
+      json: { type: "boolean" },
+      full: { type: "boolean" },
+      unused: { type: "boolean" },
+      "unused-only": { type: "boolean" },
+      scanner: { type: "string" },
+      "dependency-report": { type: "string" },
+      "duplicates-report": { type: "string" },
+      baseline: { type: "string" },
+      "update-baseline": { type: "string" },
+      "write-baseline": { type: "string" },
+      "report-only": { type: "boolean" },
+      help: { type: "boolean", short: "h" },
     },
   });
 
@@ -122,74 +119,69 @@ Exit codes:
   }
 
   if (values.scanner && !values.full) {
-    throw new Error('--scanner requires --full');
+    throw new Error("--scanner requires --full");
   }
 
-  if (values.full && (
-    values['dependency-report'] ||
-    values['duplicates-report']
-  )) {
+  if (
+    values.full &&
+    (values["dependency-report"] || values["duplicates-report"])
+  ) {
+    throw new Error("--full cannot be combined with imported reports");
+  }
+
+  if (
+    (values.scanner ||
+      values["dependency-report"] ||
+      values["duplicates-report"]) &&
+    (values.baseline || values["write-baseline"] || values["update-baseline"])
+  ) {
     throw new Error(
-      '--full cannot be combined with imported reports',
+      "Baselines require the standard scanners, not imported reports or scanner overrides",
     );
   }
 
-  if ((
-    values.scanner ||
-    values['dependency-report'] ||
-    values['duplicates-report']
-  ) && (
-    values.baseline ||
-    values['write-baseline'] ||
-    values['update-baseline']
-  )) {
-    throw new Error(
-      'Baselines require the standard scanners, not imported reports or scanner overrides',
-    );
+  if (values.unused && positionals.some((path) => path !== ".")) {
+    throw new Error("Knip requires a full repository audit");
   }
 
-  if (values.unused && positionals.some(path => path !== '.')) {
-    throw new Error('Knip requires a full repository audit');
-  }
-
-  if (values['unused-only'] && (
-    !values.unused || values.full ||
-    values['dependency-report'] ||
-    values['duplicates-report']
-  )) {
-    throw new Error('Invalid unused-only scanner combination');
+  if (
+    values["unused-only"] &&
+    (!values.unused ||
+      values.full ||
+      values["dependency-report"] ||
+      values["duplicates-report"])
+  ) {
+    throw new Error("Invalid unused-only scanner combination");
   }
 
   const started = performance.now();
-  const report = (values['unused-only'] || qualityMode === 'duplicates')
-    ? {
-        schemaVersion: 1,
-        ok: true,
-        summary: { scannedFiles: 0 },
-        violations: [],
-        errors: [],
-      }
-    : await audit(
-        positionals.length ? positionals : ['.'],
-      );
+  const report =
+    values["unused-only"] || qualityMode === "duplicates"
+      ? {
+          schemaVersion: 1,
+          ok: true,
+          summary: { scannedFiles: 0 },
+          violations: [],
+          errors: [],
+        }
+      : await audit(positionals.length ? positionals : ["."]);
 
-  report.scope = createScope(
-    positionals.length ? positionals : ['.'],
-    [
-      ...(values['unused-only'] || qualityMode === 'duplicates' ? [] : ['ast']),
-      ...(values.full
-        ? [
-            ...(qualityMode !== 'duplicates' ? ['dependency-cruiser', 'workflow-policy'] : []),
-            ...(qualityMode !== 'architecture' ? ['jscpd'] : []),
-          ]
-        : []),
-      ...(values.unused ? ['knip'] : []),
-    ],
-  );
+  report.scope = createScope(positionals.length ? positionals : ["."], [
+    ...(values["unused-only"] || qualityMode === "duplicates" ? [] : ["ast"]),
+    ...(values.full
+      ? [
+          ...(qualityMode !== "duplicates"
+            ? ["dependency-cruiser", "workflow-policy"]
+            : []),
+          ...(qualityMode !== "architecture" ? ["jscpd"] : []),
+        ]
+      : []),
+    ...(values.unused ? ["knip"] : []),
+  ]);
 
   if (values.full) {
     const quality = await scanQuality(
-      positionals.length ? positionals : ['.'],
+      positionals.length ? positionals : ["."],
       { scanner: values.scanner, mode: qualityMode },
     );
 
@@ -199,70 +191,66 @@ Exit codes:
   }
 
   for (const [option, normalize] of [
-    ['dependency-report', normalizeDependencies],
-    ['duplicates-report', normalizeDuplicates],
+    ["dependency-report", normalizeDependencies],
+    ["duplicates-report", normalizeDuplicates],
   ]) {
     if (!values[option]) continue;
 
-    const raw = JSON.parse(
-      await readFile(values[option], 'utf8'),
-    );
+    const raw = JSON.parse(await readFile(values[option], "utf8"));
 
     report.violations.push(...normalize(raw));
   }
 
   if (values.unused) {
     try {
-      const { scanUnused } =
-        await import('../architecture/knip-scan.mjs');
+      const { scanUnused } = await import("../architecture/knip-scan.mjs");
 
-      report.violations.push(...await scanUnused());
+      report.violations.push(...(await scanUnused()));
     } catch (error) {
       report.errors.push({
-        file: 'quality/knip',
+        file: "quality/knip",
         message: error.message,
       });
     }
   }
 
   report.summary.errors = report.errors.length;
-  report.summary.durationMs = Math.round(
-    performance.now() - started,
-  );
+  report.summary.durationMs = Math.round(performance.now() - started);
 
   report.summary.violations = report.violations.length;
   report.summary.affectedFiles = new Set(
-    report.violations.map(item => item.file),
+    report.violations.map((item) => item.file),
   ).size;
 
   report.ok =
-    report.violations.length === 0 &&
-    report.errors.length === 0;
+    !report.violations.some(
+      (item) => item.severity !== "warning" && item.severity !== "warn",
+    ) && report.errors.length === 0;
 
   const baselineModes = [
     values.baseline,
-    values['write-baseline'],
-    values['update-baseline'],
+    values["write-baseline"],
+    values["update-baseline"],
   ].filter(Boolean);
 
   if (baselineModes.length > 1) {
-    throw new Error('Choose baseline comparison or creation');
+    throw new Error("Choose baseline comparison or creation");
   }
 
-  if (values['update-baseline']) {
-    if (positionals.length && (
-      positionals.length !== 1 ||
-      positionals[0] !== '.'
-    )) {
-      throw new Error('Baseline updates require a full repository audit');
+  if (values["update-baseline"]) {
+    if (
+      positionals.length &&
+      (positionals.length !== 1 || positionals[0] !== ".")
+    ) {
+      throw new Error("Baseline updates require a full repository audit");
     }
 
-    await tightenBaseline(values['update-baseline'], report);
-    values.baseline = values['update-baseline'];
+    await tightenBaseline(values["update-baseline"], report);
+    values.baseline = values["update-baseline"];
   }
 
-  if (values['write-baseline']) {
-    await saveBaseline(values['write-baseline'], report);
+  if (values["write-baseline"]) {
+    await saveBaseline(values["write-baseline"], report);
   }
 
   if (values.baseline) {
@@ -282,28 +270,31 @@ Exit codes:
 
     report.summary.violations = report.violations.length;
     report.summary.affectedFiles = new Set(
-      report.violations.map(item => item.file),
+      report.violations.map((item) => item.file),
     ).size;
 
     report.ok =
-      report.violations.length === 0 &&
-      report.errors.length === 0;
+      !report.violations.some(
+        (item) => item.severity !== "warning" && item.severity !== "warn",
+      ) && report.errors.length === 0;
   }
 
   console.log(
-    values.json
-      ? JSON.stringify(report, null, 2)
-      : formatReport(report),
+    values.json ? JSON.stringify(report, null, 2) : formatReport(report),
   );
 
   process.exitCode = report.errors.length
     ? 2
-    : report.violations.length && !values['report-only'] && !values['write-baseline']
+    : report.violations.some(
+          (item) => item.severity !== "warning" && item.severity !== "warn",
+        ) &&
+        !values["report-only"] &&
+        !values["write-baseline"]
       ? 1
       : 0;
 }
 
-main().catch(error => {
+main().catch((error) => {
   console.error(error.message);
   process.exitCode = 2;
 });

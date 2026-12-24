@@ -1,26 +1,46 @@
 {
-  "extends": [
-    "./base.json"
-  ],
-  "plugins": [
-    "react",
-    "react-hooks",
-    "typescript"
-  ],
+  "extends": ["./base.json"],
+  "plugins": ["react", "react-hooks", "typescript"],
   "settings": {
-    "react": { "version": "19.0" }
+    "react": {
+      "version": "19.0"
+    }
   },
   "rules": {
     "react/no-multi-comp": "error",
     "react-hooks/rules-of-hooks": "error",
-    "react-hooks/exhaustive-deps": "error",
-    "eslint/max-lines-per-function": [
-      "error",
-      {
-        "max": 250,
-        "skipBlankLines": true,
-        "skipComments": true
+    "react-hooks/exhaustive-deps": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.tsx", "**/*.jsx"],
+      "rules": {
+        "eslint/max-lines-per-function": [
+          "warn",
+          {
+            "max": 250,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ]
       }
-    ]
-  }
+    },
+    {
+      "files": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/__tests__/**",
+        "**/fixtures/**",
+        "**/__snapshots__/**"
+      ],
+      "rules": {
+        "eslint/max-lines": "off",
+        "eslint/max-lines-per-function": "off",
+        "eslint/complexity": "off",
+        "eslint/max-depth": "off",
+        "eslint/max-params": "off",
+        "eslint/max-nested-callbacks": "off"
+      }
+    }
+  ]
 }
