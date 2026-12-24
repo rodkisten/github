@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 
 
+from ratchet_runtime import validate_distribution_ratchet
+
 from differential_runtime import (
     collect as collect_differential,
     compare_snapshots,
@@ -623,6 +625,14 @@ def distribute(repo, version, apply, validate_only=False):
                         "Differential lint introduced "
                         f"{len(comparison['introduced'])} errors"
                     )
+
+            if comparison_enabled:
+                ratchet = validate_distribution_ratchet(root, head)
+                print(
+                    "Ratchet: PASS "
+                    f"(base={ratchet['base'][:12]}, "
+                    f"regressions={ratchet['regressions']})"
+                )
 
             validate(root, repository)
             configure_release_age(root)

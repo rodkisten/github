@@ -214,3 +214,19 @@ diagnostics or authorize baseline growth.
 CI integration must establish the trusted base revision
 and reconcile the effective project configuration before
 using the runtime to accept existing complexity debt.
+
+### Supplemental distribution ratchet
+
+Eligible consumers execute the installed ratchet CLI
+against the immutable checkout commit before ordinary
+validation.
+
+The ratchet report must match the expected base and HEAD,
+standard complexity limit, schema and result contract.
+
+This additional gate does not authorize suppression of
+native lint diagnostics or differential regressions.
+
+The userscripts-cf audit exclusion remains unchanged.
+Existing native lint, format, typecheck, test and build
+gates remain mandatory where configured.
