@@ -376,13 +376,43 @@ def changed_files(root):
     )
 
 
+
+def distribution_worktree_root():
+    root = (
+        Path.home()
+        / ".cache"
+        / "code-standards"
+        / "worktrees"
+    )
+
+    root.mkdir(parents=True, exist_ok=True)
+
+    store = Path(
+        run(["pnpm", "store", "path"])
+    ).resolve()
+
+    if not store.is_dir():
+        raise RuntimeError(
+            f"pnpm store unavailable: {store}"
+        )
+
+    if root.stat().st_dev != store.stat().st_dev:
+        raise RuntimeError(
+            "Distribution worktrees and pnpm store "
+            "must share a filesystem"
+        )
+
+    return root
+
+
 def distribute(repo, version, apply, validate_only=False):
     print(f"\n=== 📦 {repo.name} ===", flush=True)
 
     head = run(["git", "rev-parse", "origin/main"], repo)
 
     with tempfile.TemporaryDirectory(
-        prefix=f"standards-{repo.name}-"
+        prefix=f"standards-{repo.name}-",
+        dir=distribution_worktree_root(),
     ) as directory:
         root = Path(directory) / "checkout"
 

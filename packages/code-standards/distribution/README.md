@@ -90,3 +90,15 @@ Distribution does not create or expand consumer baselines.
 The userscripts-cf repository is excluded from central
 lint auditing by canonical repository identity. Native
 functional project gates remain mandatory.
+
+## Worktree storage
+
+Distribution uses isolated temporary worktrees under
+`~/.cache/code-standards/worktrees`, not `/tmp`.
+
+The worktree filesystem must match the pnpm store filesystem.
+This allows content-addressable package reuse and avoids
+duplicating the store on a temporary filesystem.
+
+The distributor fails explicitly when this storage
+contract cannot be satisfied.
