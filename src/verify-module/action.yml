@@ -1,4 +1,4 @@
-name: Verify federated module
+name: 🧩 · Verify federated module
 description: Verify published discovery and immutable federation manifest
 inputs:
   origin:

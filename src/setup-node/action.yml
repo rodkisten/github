@@ -1,4 +1,4 @@
-name: 🟩 Setup Node workspace
+name: 🪄 · Setup Node workspace
 description: Detect package manager, cache dependencies and optionally install deterministically
 inputs:
   node-version:
@@ -26,7 +26,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: 🔎 Detect package manager
+    - name: 🧩 · Detect package manager
       id: detect
       shell: bash
       working-directory: ${{ inputs.working-directory }}
@@ -56,19 +56,19 @@ runs:
           version="${declared#*@}"
           echo "version=${version%%+*}" >> "$GITHUB_OUTPUT"
         fi
-    - name: 🟩 Node.js runtime
+    - name: 🧭 · Node.js runtime
       id: runtime
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
-    - name: 📦 Setup pnpm
+    - name: 🪄 · Setup pnpm
       if: steps.detect.outputs.manager == 'pnpm' && (inputs.install == 'true' || inputs.cache == 'true')
       uses: pnpm/action-setup@v4
       with:
         version: ${{ steps.detect.outputs.version || '12' }}
         package_json_file: ${{ inputs.working-directory }}/package.json
         run_install: false
-    - name: 🧶 Setup Yarn
+    - name: 🪄 · Setup Yarn
       if: steps.detect.outputs.manager == 'yarn' && (inputs.install == 'true' || inputs.cache == 'true')
       shell: bash
       working-directory: ${{ inputs.working-directory }}
@@ -79,7 +79,7 @@ runs:
         if ! command -v corepack >/dev/null; then npm install --global corepack; fi
         corepack enable yarn
         corepack prepare "yarn@${VERSION:-1.22.22}" --activate
-    - name: ♻️ Restore dependency cache
+    - name: 🧲 · Restore dependency cache
       id: dependency-cache
       if: inputs.cache == 'true' && steps.detect.outputs.locked == 'true'
       uses: actions/setup-node@v4
@@ -87,7 +87,7 @@ runs:
         node-version: ${{ inputs.node-version }}
         cache: ${{ steps.detect.outputs.manager }}
         cache-dependency-path: ${{ inputs.working-directory }}/${{ steps.detect.outputs.lock }}
-    - name: 📦 Bootstrap Node workspace
+    - name: 🧭 · Bootstrap Node workspace
       if: inputs.install == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
@@ -108,7 +108,7 @@ runs:
             elif [[ "$(yarn --version)" == 1.* ]]; then yarn install --frozen-lockfile
             else yarn install --immutable; fi ;;
         esac
-    - name: 📋 Workspace summary
+    - name: 🦉 · Workspace summary
       if: always()
       shell: bash
       working-directory: ${{ inputs.working-directory }}

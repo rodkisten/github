@@ -1,4 +1,4 @@
-name: 🤖 Create or update pull request
+name: 🐙 · Create or update pull request
 description: Create or update a PR using a scoped GitHub App installation token
 inputs:
   token:

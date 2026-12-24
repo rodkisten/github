@@ -1,7 +1,7 @@
 # Generated public action. DO NOT EDIT.
 # Source: src/publish/action.yml
 
-name: 📤 Publish Git changes
+name: 🦎 · Publish Git changes
 description: Commit changes directly or publish/update a pull request with
   Handlebars templates
 inputs:
@@ -79,7 +79,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Validate authentication inputs
+    - name: 🕵️ · Validate authentication inputs
       shell: bash
       env:
         HAS_APP_ID: ${{ inputs.app-id != '' }}
@@ -99,9 +99,11 @@ runs:
         private-key: ${{ inputs.private-key }}
         permission-contents: write
         permission-pull-requests: ${{ inputs.mode == 'pull-request' && 'write' || '' }}
+      name: 🪪 · auth
     - uses: actions/setup-node@v4
       with:
         node-version: "24"
+      name: 🪄 · setup-node
     - id: operation
       shell: bash
       env:
@@ -122,3 +124,4 @@ runs:
         ROD_INPUT_AUTHOR_NAME: ${{ inputs.author-name }}
         ROD_INPUT_AUTHOR_EMAIL: ${{ inputs.author-email }}
       run: node "$ROD_ACTION_PATH/../scripts/run-action.mjs" publish
+      name: 🧭 · operation

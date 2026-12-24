@@ -1,4 +1,4 @@
-name: 🤖 GitHub App token
+name: 🪪 · GitHub App token
 description: Mint a scoped GitHub App installation token with automatic post-job revocation
 inputs:
   app-id:
@@ -56,3 +56,4 @@ runs:
         permission-issues: ${{ inputs.permission-issues }}
         permission-actions: ${{ inputs.permission-actions }}
         permission-workflows: ${{ inputs.permission-workflows }}
+      name: 🧭 · app

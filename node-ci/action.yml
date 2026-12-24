@@ -1,7 +1,7 @@
 # Generated public action. DO NOT EDIT.
 # Source: src/node-ci/action.yml
 
-name: 🟦 TypeScript Node CI runner
+name: 🧭 · TypeScript Node CI runner
 description: Execute configured Node test and build commands with grouped logs
   and a job summary
 inputs:

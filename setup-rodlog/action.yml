@@ -1,7 +1,7 @@
 # Generated public action. DO NOT EDIT.
 # Source: src/setup-rodlog/action.yml
 
-name: 🌈 Setup rodlog
+name: 🦫 · Setup rodlog
 description: Install the published rodlog binary with SHA-256 verification
 inputs:
   release-base:

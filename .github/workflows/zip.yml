@@ -25,7 +25,7 @@ jobs:
     name: "📦 Extrair ZIPs e abrir PR"
     runs-on: ubuntu-latest
     steps:
-      - name: Authenticate Rod GitHub App
+      - name: 🪪 · Authenticate Rod GitHub App
         id: app-token
         uses: rodkisten/github/src/app-token@main
         with:
@@ -34,13 +34,13 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Checkout
+      - name: 🛸 · Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: true
           token: ${{ steps.app-token.outputs.token }}
 
-      - name: Extract tracked ZIP archives safely
+      - name: 🗜️ · Extract tracked ZIP archives safely
         id: extract
         shell: bash
         env:
@@ -202,7 +202,7 @@ jobs:
           });
           JS
 
-      - name: Open pull request
+      - name: 🐙 · Open pull request
         if: steps.extract.outputs.archives != '0'
         uses: peter-evans/create-pull-request@v7
         with:

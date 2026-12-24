@@ -1,4 +1,4 @@
-name: 🧩 Rod Actions Console
+name: 🧭 · Rod Actions Console
 description: Resolve central YAML settings, run optional formatting, and collect GitHub job/step notification candidates
 inputs:
   defaults:

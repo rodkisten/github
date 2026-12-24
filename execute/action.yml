@@ -1,7 +1,7 @@
 # Generated public action. DO NOT EDIT.
 # Source: src/execute/action.yml
 
-name: Universal workspace executor
+name: 🧭 · Universal workspace executor
 description: Detect package manager, bootstrap runtime and execute shell code
 inputs:
   working-directory:
@@ -78,12 +78,14 @@ runs:
         SCRIPT: ${{ inputs.script }}
         FILE: ${{ inputs.file }}
       run: node "$ACTION_ROOT/../scripts/execute-detect.mjs"
+      name: 🧭 · detect
     - uses: pnpm/action-setup@v4
       if: steps.detect.outputs.manager == 'pnpm'
       with:
         version: ${{ steps.detect.outputs.version || '10' }}
         package_json_file: ${{ inputs.working-directory }}/package.json
         run_install: false
+      name: 🪄 · action-setup
     - uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
@@ -93,11 +95,13 @@ runs:
           contains(fromJSON('["npm","pnpm"]'), steps.detect.outputs.manager) &&
           steps.detect.outputs.manager || '' }}
         cache-dependency-path: ${{ inputs.working-directory }}/${{ steps.detect.outputs.lockfile }}
+      name: 🪄 · setup-node
     - uses: oven-sh/setup-bun@v2
       if: steps.detect.outputs.manager == 'bun'
       with:
         bun-version: ${{ steps.detect.outputs.version || 'latest' }}
-    - name: Validate App credentials
+      name: 🪄 · setup-bun
+    - name: 🕵️ · Validate App credentials
       shell: bash
       env:
         HAS_ID: ${{ inputs.app-id != '' }}
@@ -117,7 +121,8 @@ runs:
         permission-pull-requests: ${{ inputs.permission-pull-requests }}
         permission-actions: ${{ inputs.permission-actions }}
         permission-issues: ${{ inputs.permission-issues }}
-    - name: 🌈 Setup rodlog
+      name: 🪪 · auth
+    - name: 🦫 · Setup rodlog
       id: rodlog-setup
       shell: bash
       env:
@@ -140,3 +145,4 @@ runs:
         LANGUAGE: ${{ inputs.language }}
         ROD_EXEC_TOKEN: ${{ steps.auth.outputs.token || inputs.token }}
       run: bash "$ACTION_ROOT/../scripts/execute-shell.sh"
+      name: 🧭 · execute

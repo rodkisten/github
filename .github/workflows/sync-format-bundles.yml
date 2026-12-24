@@ -1,7 +1,7 @@
 name: 🏭 Sync Formatter Bundles
 on:
   push:
-    branches: [main]
+    branches: [ main ]
     paths:
       - 'src/format/**'
       - 'src/console/**'
@@ -19,35 +19,35 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: 🤖 Authenticate Orbot
+      - name: 🪐 · Authenticate Orbot
         id: app
         uses: actions/create-github-app-token@v2
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           permission-contents: write
-      - name: 📥 Checkout main
+      - name: 🛸 · Checkout main
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           token: ${{ steps.app.outputs.token }}
-      - name: 🟩 Setup Node
+      - name: 🪄 · Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
-      - name: 📦 Install dependencies
+      - name: 🐿️ · Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: 📦 Install code standards dependencies
+      - name: 🐿️ · Install code standards dependencies
         run: npm --prefix packages/code-standards ci
-      - name: 🧪 Verify and bundle
+      - name: 🏭 · Verify and bundle
         run: |
           npm run typecheck
           npm test
           npm run build
           npm run actions:check
-      - name: 🖋️ Publish generated bundles
+      - name: 🏭 · Publish generated bundles
         run: |
           git config user.name '${{ steps.app.outputs.app-slug }}[bot]'
           git config user.email '${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com'

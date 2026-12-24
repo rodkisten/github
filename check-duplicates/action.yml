@@ -1,4 +1,4 @@
-name: check-duplicates
+name: 🧭 · check-duplicates
 description: Analyze repository code quality
 inputs:
   baseline:
@@ -30,7 +30,7 @@ runs:
   using: composite
   steps:
     - id: scan
-      name: 🔍 Analyze code quality
+      name: 🧭 · Analyze code quality
       shell: bash
       env:
         QUALITY_BASELINE: ${{ inputs.baseline }}

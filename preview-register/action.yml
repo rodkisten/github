@@ -1,4 +1,4 @@
-name: Register Orb preview
+name: 🪐 · Register Orb preview
 description: Publish Sandbox preview lifecycle to the Orb registry
 inputs:
   status:
@@ -40,3 +40,4 @@ runs:
           --header 'Content-Type: application/json' \
           --data "$payload" \
           "https://api.orb.migos.club/v1/previews/sandbox/$PR"
+      name: 🧭 · set -euo pipefail

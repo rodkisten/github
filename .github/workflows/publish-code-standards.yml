@@ -2,7 +2,7 @@ name: 🧬 Publish Code Standards
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
     paths:
       - 'packages/code-standards/**'
       - '.github/workflows/publish-code-standards.yml'
@@ -26,27 +26,27 @@ jobs:
         working-directory: packages/code-standards
 
     steps:
-      - name: 📥 Checkout
+      - name: 🛸 · Checkout
         uses: actions/checkout@v4
 
-      - name: ⚙️ Setup Node
+      - name: 🪄 · Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: '24'
           registry-url: https://npm.pkg.github.com
           scope: '@rodkisten'
 
-      - name: 📦 Install dependencies
+      - name: 🐿️ · Install dependencies
         run: |
           npm install --no-save --package-lock=false oxlint oxfmt
 
-      - name: 🧪 Validate package
+      - name: 🧩 · Validate package
         run: npm test
 
-      - name: 🔍 Validate distribution
+      - name: 🕵️ · Validate distribution
         run: npm pack --dry-run
 
-      - name: 🚀 Publish immutable version
+      - name: 🌋 · Publish immutable version
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -70,7 +70,7 @@ jobs:
           npm publish
           npm dist-tag add "$package" main
 
-      - name: 📝 Publication summary
+      - name: 🦉 · Publication summary
         run: |
           version="$(node -p "require('./package.json').version")"
 
@@ -88,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: 🤖 Authenticate Orb
+      - name: 🪐 · Authenticate Orb
         id: app-token
         uses: rodkisten/github/src/app-token@main
         with:
@@ -99,7 +99,7 @@ jobs:
           permission-contents: read
           permission-actions: write
 
-      - name: 🚀 Dispatch VPS distribution
+      - name: 🧭 · Dispatch VPS distribution
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         shell: bash

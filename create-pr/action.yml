@@ -1,7 +1,7 @@
 # Generated public action. DO NOT EDIT.
 # Source: src/create-pr/action.yml
 
-name: 🤖 Create or update pull request
+name: 🐙 · Create or update pull request
 description: Create or update a PR using a scoped GitHub App installation token
 inputs:
   app-id:
@@ -59,7 +59,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Validate authentication inputs
+    - name: 🕵️ · Validate authentication inputs
       shell: bash
       env:
         HAS_APP_ID: ${{ inputs.app-id != '' }}
@@ -79,9 +79,11 @@ runs:
         private-key: ${{ inputs.private-key }}
         permission-contents: read
         permission-pull-requests: write
+      name: 🪪 · auth
     - uses: actions/setup-node@v4
       with:
         node-version: "24"
+      name: 🪄 · setup-node
     - id: operation
       shell: bash
       env:
@@ -97,3 +99,4 @@ runs:
         ROD_INPUT_DRAFT: ${{ inputs.draft }}
         ROD_INPUT_UPDATE_EXISTING: ${{ inputs.update-existing }}
       run: node "$ROD_ACTION_PATH/../scripts/run-action.mjs" create-pr
+      name: 🧭 · operation

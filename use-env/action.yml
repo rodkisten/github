@@ -1,4 +1,4 @@
-name: 🔐 Use environment
+name: 🧭 · Use environment
 description: Load scoped environment secrets from Infisical
 inputs:
   method:
@@ -37,7 +37,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: 🧪 Validate authentication configuration
+    - name: 🕵️ · Validate authentication configuration
       shell: bash
       env:
         AUTH_METHOD: ${{ inputs.method }}
@@ -59,7 +59,7 @@ runs:
           universal) require CLIENT_ID; require CLIENT_SECRET ;;
           *) echo "::error::Unsupported Infisical authentication method"; exit 1 ;;
         esac
-    - name: 🔐 Load Infisical secrets
+    - name: 🧭 · Load Infisical secrets
       uses: Infisical/secrets-action@v1.0.18
       with:
         method: ${{ inputs.method }}
@@ -75,7 +75,7 @@ runs:
         include-imports: 'false'
         recursive: 'false'
         export-type: env
-    - name: 🧪 Validate required environment
+    - name: 🕵️ · Validate required environment
       shell: bash
       env:
         REQUIRED_KEYS: ${{ inputs.required }}

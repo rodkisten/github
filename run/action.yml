@@ -1,7 +1,7 @@
 # Generated public action. DO NOT EDIT.
 # Source: src/run/action.yml
 
-name: Dispatch GitHub workflow
+name: 🧭 · Dispatch GitHub workflow
 description: Execute a GitHub operation with optional automatic App authentication
 inputs:
   app-id:
@@ -36,6 +36,7 @@ runs:
           echo "::error::Provide app-id and private-key together, or token"
           exit 1
         fi
+      name: 🧭 · if [[ "$HAS_ID" != "$HAS_KEY" || ( "$HAS
     - id: auth
       if: inputs.app-id != '' && inputs.private-key != ''
       uses: actions/create-github-app-token@v2
@@ -44,6 +45,7 @@ runs:
         private-key: ${{ inputs.private-key }}
         permission-contents: read
         permission-actions: write
+      name: 🪪 · auth
     - shell: bash
       env:
         GH_TOKEN: ${{ steps.auth.outputs.token || inputs.token }}
@@ -56,3 +58,4 @@ runs:
 
         printf '%s' "$WORKFLOW_INPUTS" | gh workflow run --repo "$TARGET_REPO"
         --ref "$TARGET_REF" --json -- "$WORKFLOW"
+      name: 🧭 · set -euo pipefail

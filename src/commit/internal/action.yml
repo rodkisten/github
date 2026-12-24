@@ -1,4 +1,4 @@
-name: 📝 Create commit
+name: 🖋️ · Create commit
 description: Atomically commit multiple files through the Git Database API using a GitHub App token
 inputs:
   token:

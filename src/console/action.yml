@@ -1,4 +1,4 @@
-name: 🧩 Rod Actions Console
+name: 🧭 · Rod Actions Console
 description: Resolve central YAML settings, run optional formatting, and collect GitHub job/step notification candidates
 inputs:
   app-id:
@@ -64,7 +64,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Validate authentication inputs
+    - name: 🕵️ · Validate authentication inputs
       shell: bash
       env:
         HAS_APP_ID: ${{ inputs.app-id != '' }}
@@ -82,9 +82,11 @@ runs:
         private-key: ${{ inputs.private-key }}
         permission-contents: read
         permission-actions: read
+      name: 🪪 · auth
     - uses: actions/setup-node@v4
       with:
         node-version: '24'
+      name: 🪄 · setup-node
     - id: operation
       shell: bash
       env:
@@ -101,3 +103,4 @@ runs:
         ROD_INPUT_GITHUB_TOKEN: ${{ steps.auth.outputs.token || inputs.github-token }}
         ROD_INPUT_EVENTS_FILE: ${{ inputs.events-file }}
       run: node "$ROD_ACTION_PATH/../../scripts/run-action.mjs" console
+      name: 🧭 · operation

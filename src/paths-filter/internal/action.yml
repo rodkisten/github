@@ -1,4 +1,4 @@
-name: 🧬 Central paths filter
+name: 🦎 · Central paths filter
 description: Match changed GitHub files against centralized repository YAML filters
 inputs:
   token:

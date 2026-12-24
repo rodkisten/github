@@ -1,4 +1,4 @@
-name: Rod Preview Report
+name: 🦉 · Rod Preview Report
 description: Publish a persistent preview dashboard for the current PR revision
 inputs:
   app-id:
@@ -35,7 +35,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Validate authentication inputs
+    - name: 🕵️ · Validate authentication inputs
       shell: bash
       env:
         HAS_APP_ID: ${{ inputs.app-id != '' }}
@@ -56,9 +56,11 @@ runs:
         permission-contents: read
         permission-pull-requests: write
         permission-issues: write
+      name: 🪪 · auth
     - uses: actions/setup-node@v4
       with:
         node-version: '24'
+      name: 🪄 · setup-node
     - id: operation
       shell: bash
       env:
@@ -71,3 +73,4 @@ runs:
         ROD_INPUT_HISTORY_ARTIFACT: ${{ inputs.history-artifact }}
         ROD_INPUT_RESULTS_FILE: ${{ inputs.results-file }}
       run: node "$ROD_ACTION_PATH/../../scripts/run-action.mjs" preview-report
+      name: 🧭 · operation

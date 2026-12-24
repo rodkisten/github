@@ -1,7 +1,7 @@
 # Generated public action. DO NOT EDIT.
 # Source: src/console-run/action.yml
 
-name: 🧩 Rod Console Runner
+name: 🧭 · Rod Console Runner
 description: Instrument a shell command with duration, exit code and GitHub step summary
 inputs:
   command:

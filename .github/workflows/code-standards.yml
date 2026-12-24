@@ -1,10 +1,10 @@
 name: 🧬 Code Standards
 on:
   push:
-    branches: [main]
-    paths: ['packages/code-standards/**', '.github/workflows/code-standards.yml']
+    branches: [ main ]
+    paths: [ 'packages/code-standards/**', '.github/workflows/code-standards.yml' ]
   pull_request:
-    paths: ['packages/code-standards/**', '.github/workflows/code-standards.yml']
+    paths: [ 'packages/code-standards/**', '.github/workflows/code-standards.yml' ]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,10 +19,12 @@ jobs:
         working-directory: packages/code-standards
     steps:
       - uses: actions/checkout@v4
+        name: 🛸 · checkout
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: 📦 Install validation tools
+        name: 🪄 · setup-node
+      - name: 🐿️ · Install validation tools
         run: npm install --no-save --package-lock=false oxlint oxfmt oxc-parser
-      - name: 🧪 Validate policies
+      - name: 🕵️ · Validate policies
         run: node --test tests/*.test.mjs

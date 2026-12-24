@@ -174,7 +174,7 @@ jobs:
       has-app: ${{ steps.credentials.outputs.available }}
       configured-release-mode: ${{ steps.console.outputs.release-mode }}
     steps:
-      - name: Check App credential availability
+      - name: 🧭 · Check App credential availability
         id: credentials
         env:
           APP_ID: ${{ secrets.BOT_APP_ID }}
@@ -185,7 +185,7 @@ jobs:
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: ⏭️ Evaluate Skip CI
+      - name: 🏖️ · Evaluate Skip CI
         id: skip
         uses: rodkisten/github/src/skip-ci@main
         with:
@@ -193,7 +193,7 @@ jobs:
           actor: ${{ github.actor }}
           skip-bots: ${{ inputs.skip-bots }}
 
-      - name: 📥 Checkout central configuration
+      - name: 🛸 · Checkout central configuration
         uses: actions/checkout@v4
         with:
           repository: ${{ inputs.config-repository }}
@@ -201,12 +201,12 @@ jobs:
           path: .rod-actions
           sparse-checkout: config
 
-      - name: 📥 Checkout repository override config
+      - name: 🛸 · Checkout repository override config
         uses: actions/checkout@v4
         with:
           sparse-checkout: .github/rod-actions.yml
 
-      - name: 🧩 Resolve Rod Actions Console config
+      - name: 🧭 · Resolve Rod Actions Console config
         id: console
         uses: rodkisten/github/src/console@main
         with:
@@ -226,13 +226,13 @@ jobs:
       pull-requests: read
       issues: write
     steps:
-      - name: 📥 Checkout repository
+      - name: 🛸 · Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: 📥 Checkout central configuration
+      - name: 🛸 · Checkout central configuration
         uses: actions/checkout@v4
         with:
           repository: ${{ inputs.config-repository }}
@@ -240,16 +240,16 @@ jobs:
           path: .rod-actions
           sparse-checkout: config
 
-      - name: 🟩 Setup Node
+      - name: 🪄 · Setup Node
         uses: rodkisten/github/src/setup-node@main
         with:
           node-version: ${{ inputs.node-version }}
           working-directory: ${{ inputs.working-directory }}
 
-      - name: 🌈 Setup rodlog
+      - name: 🦫 · Setup rodlog
         uses: rodkisten/github/src/setup-rodlog@main
 
-      - name: 🎨 Run Console Formatter
+      - name: 💅 · Run Console Formatter
         id: run-format
         uses: rodkisten/github/src/console@main
         with:
@@ -262,14 +262,9 @@ jobs:
           results-file: ${{ runner.temp }}/rod-format-results.json
           report: 'false'
 
-      - name: 🤖 Mint GitHub App token for auto-commit
+      - name: 🪪 · Mint GitHub App token for auto-commit
         if: >-
-          inputs.auto-commit-format &&
-          inputs.format-mode == 'fix' &&
-          github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          steps.run-format.outputs.format-changed-files != '[]' &&
-          needs.gate.outputs.has-app == 'true'
+          inputs.auto-commit-format && inputs.format-mode == 'fix' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.run-format.outputs.format-changed-files != '[]' && needs.gate.outputs.has-app == 'true'
         id: app
         uses: rodkisten/github/src/app-token@main
         with:
@@ -277,7 +272,7 @@ jobs:
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           permission-contents: write
 
-      - name: 📝 Commit formatted files via GitHub App
+      - name: 💅 · Commit formatted files via GitHub App
         if: steps.app.outcome == 'success'
         uses: rodkisten/github/src/commit@main
         with:
@@ -288,12 +283,9 @@ jobs:
           author-name: ${{ steps.app.outputs.app-slug }}[bot]
           author-email: ${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com
 
-      - name: 📋 Update sticky PR format report
+      - name: 💅 · Update sticky PR format report
         if: >-
-          always() &&
-          inputs.comment-format-report &&
-          github.event_name == 'pull_request' &&
-          steps.run-format.outcome != 'skipped'
+          always() && inputs.comment-format-report && github.event_name == 'pull_request' && steps.run-format.outcome != 'skipped'
         uses: rodkisten/github/src/format-report@main
         with:
           github-token: ${{ github.token }}
@@ -318,7 +310,7 @@ jobs:
       full-run: ${{ steps.filter.outputs.full-run }}
       matrix: ${{ steps.filter.outputs.matrix }}
     steps:
-      - name: 🧬 Evaluate central path rules
+      - name: 🧭 · Evaluate central path rules
         id: filter
         uses: rodkisten/github/src/paths-filter@main
         with:
@@ -337,7 +329,7 @@ jobs:
   # 4️⃣ CI MATRIX: Parallel Test / Build / Lint per Affected Area
   ci:
     name: 🏗️ CI · ${{ matrix.filter }}
-    needs: [gate, paths]
+    needs: [ gate, paths ]
     if: needs.gate.outputs.skip != 'true' && inputs.run-paths-filter && needs.paths.outputs.any == 'true'
     runs-on: ubuntu-latest
     strategy:
@@ -346,17 +338,18 @@ jobs:
         include: ${{ fromJSON(needs.paths.outputs.matrix || '[{"filter":"__noop__","working-directory":".","test-command":"npm test","build-command":"npm run build","lint-command":"npm run lint","run-tests":false,"run-build":false,"run-lint":false}]') }}
     steps:
       - uses: actions/checkout@v4
+        name: 🛸 · checkout
 
-      - name: 🟩 Setup Node
+      - name: 🪄 · Setup Node
         uses: rodkisten/github/src/setup-node@main
         with:
           node-version: ${{ inputs.node-version }}
           working-directory: ${{ matrix.working-directory }}
 
-      - name: 🌈 Setup rodlog
+      - name: 🦫 · Setup rodlog
         uses: rodkisten/github/src/setup-rodlog@main
 
-      - name: 🧪 Run Node CI tasks
+      - name: 🧭 · Run Node CI tasks
         uses: rodkisten/github/src/node-ci@main
         with:
           working-directory: ${{ matrix.working-directory }}
@@ -368,7 +361,7 @@ jobs:
           run-build: ${{ matrix.run-build }}
           run-lint: ${{ matrix.run-lint }}
 
-      - name: 📋 Publish Filter Summary
+      - name: 🦎 · Publish Filter Summary
         if: always()
         uses: rodkisten/github/src/ci-summary@main
         with:
@@ -379,16 +372,9 @@ jobs:
   # 5️⃣ RELEASE: Hybrid SemVer Release
   release:
     name: 🚀 Hybrid Release
-    needs: [gate, format, ci]
+    needs: [ gate, format, ci ]
     if: >-
-      always() &&
-      needs.gate.result == 'success' &&
-      needs.gate.outputs.skip != 'true' &&
-      inputs.release-mode != 'off' &&
-      (needs.format.result == 'success' || needs.format.result == 'skipped') &&
-      (needs.ci.result == 'success' || needs.ci.result == 'skipped') &&
-      github.event_name != 'pull_request' &&
-      needs.gate.outputs.has-app == 'true'
+      always() && needs.gate.result == 'success' && needs.gate.outputs.skip != 'true' && inputs.release-mode != 'off' && (needs.format.result == 'success' || needs.format.result == 'skipped') && (needs.ci.result == 'success' || needs.ci.result == 'skipped') && github.event_name != 'pull_request' && needs.gate.outputs.has-app == 'true'
     uses: ./.github/workflows/hybrid-release.yml
     with:
       mode: ${{ inputs.release-mode }}
@@ -404,7 +390,7 @@ jobs:
   # 6️⃣ CONSOLE REPORT: Final Event Collection & Required Check Gate
   console-report:
     name: 🧩 Console Final Report
-    needs: [gate, format, paths, ci, release]
+    needs: [ gate, format, paths, ci, release ]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -413,7 +399,7 @@ jobs:
     outputs:
       event-count: ${{ steps.report.outputs.event-count }}
     steps:
-      - name: 📥 Checkout central configuration
+      - name: 🛸 · Checkout central configuration
         uses: actions/checkout@v4
         with:
           repository: ${{ inputs.config-repository }}
@@ -421,12 +407,12 @@ jobs:
           path: .rod-actions
           sparse-checkout: config
 
-      - name: 📥 Checkout repository override config
+      - name: 🛸 · Checkout repository override config
         uses: actions/checkout@v4
         with:
           sparse-checkout: .github/rod-actions.yml
 
-      - name: 🧩 Collect workflow events & generate summary
+      - name: 🦉 · Collect workflow events & generate summary
         id: report
         uses: rodkisten/github/src/console@main
         with:
@@ -437,13 +423,9 @@ jobs:
           github-token: ${{ github.token }}
           events-file: ${{ runner.temp }}/rod-console-events.json
 
-      - name: 🚨 Enforce pipeline status
+      - name: 🧭 · Enforce pipeline status
         if: >-
-          needs.gate.result == 'failure' ||
-          needs.format.result == 'failure' ||
-          needs.paths.result == 'failure' ||
-          needs.ci.result == 'failure' ||
-          needs.release.result == 'failure'
+          needs.gate.result == 'failure' || needs.format.result == 'failure' || needs.paths.result == 'failure' || needs.ci.result == 'failure' || needs.release.result == 'failure'
         run: |
           echo "::error::One or more Console pipeline jobs failed."
           exit 1

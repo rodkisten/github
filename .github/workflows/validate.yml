@@ -2,7 +2,7 @@ name: 🧪 Validate TypeScript Actions
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [ main ]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,32 +12,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        name: 🛸 · checkout
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: 📦 Install
+        name: 🪄 · setup-node
+      - name: 🐿️ · Install
         run: npm ci --no-audit --no-fund
-      - name: 📦 Install code standards dependencies
+      - name: 🐿️ · Install code standards dependencies
         run: npm --prefix packages/code-standards ci --no-audit --no-fund
-      - name: 🔎 Typecheck
+      - name: 🧠 · Typecheck
         run: npm run typecheck
-      - name: 🧪 Vitest
+      - name: 🧫 · Vitest
         run: npm test
-      - name: 🏗️ Bundle
+      - name: 🏭 · Bundle
         run: npm run build
-      - name: 📋 Verify action contracts and bundles
+      - name: 🏭 · Verify action contracts and bundles
         run: node scripts/validate-actions.mjs
-      - name: 🧪 Smoke-test Skip CI action
+      - name: 🧫 · Smoke-test Skip CI action
         id: skip-smoke
         uses: ./src/skip-ci
         with:
           commit-message: 'docs: update readme [skip ci]'
-      - name: Assert skip decision
+      - name: 🏖️ · Assert skip decision
         env:
           SKIP: ${{ steps.skip-smoke.outputs.skip }}
           REASON: ${{ steps.skip-smoke.outputs.reason }}
         run: test "$SKIP" = true && test "$REASON" = commit-marker
-      - name: 🧪 Smoke-test bundled TypeScript Node CI action
+      - name: 🧫 · Smoke-test bundled TypeScript Node CI action
         uses: ./src/node-ci
         with:
           working-directory: .
@@ -45,14 +47,14 @@ jobs:
           build-command: node -e "process.exit(0)"
           run-tests: 'true'
           run-build: 'true'
-      - name: 🧯 Smoke-test expected command failure
+      - name: 🧫 · Smoke-test expected command failure
         id: expected-failure
         continue-on-error: true
         uses: ./src/node-ci
         with:
           test-command: node -e "process.exit(7)"
           run-build: 'false'
-      - name: 🔍 Assert failure was propagated
+      - name: 🧭 · Assert failure was propagated
         env:
           OUTCOME: ${{ steps.expected-failure.outcome }}
         run: |
@@ -61,35 +63,35 @@ jobs:
             exit 1
           fi
           echo '🧯 Expected failure correctly propagated.' >> "$GITHUB_STEP_SUMMARY"
-      - name: 📝 Smoke-test TypeScript CI summary
+      - name: 🧫 · Smoke-test TypeScript CI summary
         uses: ./src/ci-summary
         with:
           title: '🧪 TypeScript Action integration'
           status: success
           details: 'Bundled Node 24 summary action executed successfully.'
-      - name: Verify real Rodlog installation
+      - name: 🦫 · Verify real Rodlog installation
         id: real-rodlog
         uses: ./src/setup-rodlog
-      - name: Assert Rodlog is not a fallback
+      - name: 🦫 · Assert Rodlog is not a fallback
         env:
           FALLBACK: ${{ steps.real-rodlog.outputs.fallback }}
           BINARY: ${{ steps.real-rodlog.outputs.binary }}
         run: |
           test "$FALLBACK" = false
           "$BINARY" exec --mode=transform -- /bin/sh -c 'exit 0'
-      - name: Smoke-test console runner
+      - name: 🧫 · Smoke-test console runner
         id: console-smoke
         uses: ./src/console-run
         with:
           command: 'printf smoke-ok'
-      - name: Assert console runner outputs
+      - name: 🧭 · Assert console runner outputs
         env:
           EXIT_CODE: ${{ steps.console-smoke.outputs.exit-code }}
           DURATION: ${{ steps.console-smoke.outputs.duration-ms }}
         run: |
           test "$EXIT_CODE" = 0
           [[ "$DURATION" =~ ^[0-9]+$ ]]
-      - name: Smoke-test native fallback and exit status
+      - name: 🧫 · Smoke-test native fallback and exit status
         id: fallback-smoke
         continue-on-error: true
         uses: ./src/console-run
@@ -97,7 +99,7 @@ jobs:
           RODLOG_DISABLED: '1'
         with:
           command: 'printf once >> "$RUNNER_TEMP/rodlog-once"; exit 7'
-      - name: Assert fallback executes exactly once
+      - name: 🧭 · Assert fallback executes exactly once
         env:
           EXIT_CODE: ${{ steps.fallback-smoke.outputs.exit-code }}
           OUTCOME: ${{ steps.fallback-smoke.outcome }}
@@ -105,11 +107,11 @@ jobs:
           test "$EXIT_CODE" = 7
           test "$OUTCOME" = failure
           test "$(cat "$RUNNER_TEMP/rodlog-once")" = once
-      - name: Prepare module smoke fixture
+      - name: 🧩 · Prepare module smoke fixture
         run: |
           mkdir -p .module-smoke/source .module-smoke/dist
           printf '%s\n' '{"name":"rod_smoke"}' > .module-smoke/source/mf-manifest.json
-      - name: Smoke-test module packaging
+      - name: 🧫 · Smoke-test module packaging
         id: module-smoke
         uses: ./src/package-module
         with:
@@ -119,25 +121,27 @@ jobs:
           source: .module-smoke/source
           destination: .module-smoke/dist
           exposes: '["./App"]'
-      - name: Assert module discovery
+      - name: 🧩 · Assert module discovery
         env:
           MANIFEST: ${{ steps.module-smoke.outputs.manifest }}
         run: |
           test "$MANIFEST" = "https://smoke.example.com/modules/smoke/$GITHUB_SHA/mf-manifest.json"
           test -f ".module-smoke/dist/modules/smoke/$GITHUB_SHA/rod-module.json"
           jq -e --arg sha "$GITHUB_SHA" '.gitSha == $sha and .id == "smoke"' .module-smoke/dist/rod-module.json
-      - name: Generate action catalog
+      - name: 🧭 · Generate action catalog
         run: npm run docs:actions
       - uses: actions/upload-artifact@v4
         with:
           name: action-catalog
           path: docs/ACTION_CATALOG.md
+        name: 🧭 · upload-artifact
 
   pnpm-smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Create isolated pnpm fixture
+        name: 🛸 · checkout
+      - name: 🧭 · Create isolated pnpm fixture
         run: |
           mkdir -p .pnpm-smoke
           printf '%s\n' '{"name":"pnpm-smoke","private":true,"packageManager":"pnpm@10.28.2"}' > .pnpm-smoke/package.json
@@ -147,33 +151,41 @@ jobs:
           working-directory: .pnpm-smoke
           cache: 'false'
           ignore-scripts: 'true'
-      - name: Verify pnpm version
+        name: 🪄 · setup-pnpm
+      - name: 🕵️ · Verify pnpm version
         run: test "$(pnpm --version)" = 10.28.2
 
   executor-smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        name: 🛸 · checkout
       - run: mkdir -p .executor-smoke
+        name: 🧭 · mkdir -p .executor-smoke
       - uses: ./src/execute
         with:
           working-directory: .executor-smoke
           script: test "$PM" = none
+        name: 🧭 · execute
       - uses: ./src/execute
         with:
           working-directory: .executor-smoke
           package-manager: npm
           install: 'false'
           script: npm --version
+        name: 🧭 · execute
 
   executor-js-smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        name: 🛸 · checkout
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+        name: 🪄 · setup-node
       - run: npm ci && npm run build
+        name: 🏭 · npm ci && npm run build
       - id: inline
         uses: ./src/execute
         with:
@@ -182,7 +194,9 @@ jobs:
           script: |
             await exec('printf smoke');
             return { ok: true };
+        name: 🧭 · inline
       - env:
           RESULT: ${{ steps.inline.outputs.result }}
           DURATION: ${{ steps.inline.outputs.duration-ms }}
         run: test "$RESULT" = '{"ok":true}' && [[ "$DURATION" =~ ^[0-9]+$ ]]
+        name: 🧫 · test "$RESULT" = '{"ok":true}' && [[ "$D

@@ -1,7 +1,7 @@
 # Generated public action. DO NOT EDIT.
 # Source: src/commit/action.yml
 
-name: 📝 Create commit
+name: 🖋️ · Create commit
 description: Atomically commit multiple files through the Git Database API using
   a GitHub App token
 inputs:
@@ -53,7 +53,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Validate authentication inputs
+    - name: 🕵️ · Validate authentication inputs
       shell: bash
       env:
         HAS_APP_ID: ${{ inputs.app-id != '' }}
@@ -72,9 +72,11 @@ runs:
         app-id: ${{ inputs.app-id }}
         private-key: ${{ inputs.private-key }}
         permission-contents: write
+      name: 🪪 · auth
     - uses: actions/setup-node@v4
       with:
         node-version: "24"
+      name: 🪄 · setup-node
     - id: operation
       shell: bash
       env:
@@ -89,3 +91,4 @@ runs:
         ROD_INPUT_AUTHOR_NAME: ${{ inputs.author-name }}
         ROD_INPUT_AUTHOR_EMAIL: ${{ inputs.author-email }}
       run: node "$ROD_ACTION_PATH/../scripts/run-action.mjs" commit
+      name: 🧭 · operation

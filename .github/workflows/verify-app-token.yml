@@ -13,7 +13,7 @@ jobs:
     name: 🔐 Read-only App authentication
     runs-on: ubuntu-latest
     steps:
-      - name: 🔎 Check secret availability
+      - name: 🧭 · Check secret availability
         env:
           BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
           BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
@@ -27,14 +27,14 @@ jobs:
             exit 1
           fi
           echo '🔐 Both secrets are accessible (values hidden).' >> "$GITHUB_STEP_SUMMARY"
-      - name: 🤖 Create read-only installation token
+      - name: 🐿️ · Create read-only installation token
         id: app-token
         uses: rodkisten/github/src/app-token@main
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           permission-contents: read
-      - name: 🧪 Verify repository access
+      - name: 🕵️ · Verify repository access
         uses: actions/github-script@v8
         with:
           github-token: ${{ steps.app-token.outputs.token }}

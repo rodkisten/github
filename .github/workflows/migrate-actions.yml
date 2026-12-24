@@ -1,4 +1,3 @@
-
 name: "📦 Generate Public Actions"
 
 run-name: "📦 Public Actions · ${{ inputs.target_branch }}"
@@ -30,7 +29,7 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - name: "🤖 Authenticate GitHub App"
+      - name: "🪪 · Authenticate GitHub App"
         id: app
         uses: actions/create-github-app-token@v2
         with:
@@ -39,14 +38,14 @@ jobs:
           permission-contents: write
           permission-workflows: write
 
-      - name: "📥 Checkout target branch"
+      - name: "🛸 · Checkout target branch"
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.target_branch }}
           token: ${{ steps.app.outputs.token }}
           fetch-depth: 0
 
-      - name: "🔄 Synchronize with main"
+      - name: "🧭 · Synchronize with main"
         env:
           BRANCH: ${{ inputs.target_branch }}
         run: |
@@ -63,16 +62,16 @@ jobs:
             git merge --no-edit origin/main
           fi
 
-      - name: "🟩 Setup Node.js"
+      - name: "🪄 · Setup Node.js"
         uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
 
-      - name: "📦 Install dependencies"
+      - name: "🐿️ · Install dependencies"
         run: npm ci --no-audit --no-fund
 
-      - name: "⚙️ Create public action generator"
+      - name: "🧭 · Create public action generator"
         shell: bash
         run: |
           mkdir -p scripts
@@ -217,7 +216,7 @@ jobs:
           );
           EOF
 
-      - name: "🔧 Integrate with build and release"
+      - name: "🏭 · Integrate with build and release"
         run: |
           node --input-type=module <<'EOF'
           import fs from 'node:fs';
@@ -262,21 +261,21 @@ jobs:
           fs.writeFileSync(release, yaml);
           EOF
 
-      - name: "🔎 Typecheck"
+      - name: "🧠 · Typecheck"
         run: npm run typecheck
 
-      - name: "🧪 Run tests"
+      - name: "🧫 · Run tests"
         run: npm test
 
-      - name: "🏗️ Build and generate public actions"
+      - name: "🏭 · Build and generate public actions"
         run: npm run build
 
-      - name: "🛡️ Validate generated entrypoints"
+      - name: "🕵️ · Validate generated entrypoints"
         run: |
           npm run actions:check
           node scripts/validate-actions.mjs
 
-      - name: "📚 Generate documentation"
+      - name: "🧭 · Generate documentation"
         run: |
           npm run docs:actions
 
@@ -310,13 +309,13 @@ jobs:
           );
           EOF
 
-      - name: "📋 Review changes"
+      - name: "🦎 · Review changes"
         run: |
           git status --short
           git diff --check
           git diff --stat
 
-      - name: "💾 Commit and push"
+      - name: "🖋️ · Commit and push"
         id: publish
         if: ${{ !inputs.dry_run }}
         env:
@@ -341,7 +340,7 @@ jobs:
 
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: "📊 Migration summary"
+      - name: "🦉 · Migration summary"
         if: always()
         env:
           BRANCH: ${{ inputs.target_branch }}

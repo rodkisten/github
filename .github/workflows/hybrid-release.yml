@@ -37,7 +37,7 @@ on:
       mode:
         description: auto, major, minor, patch, or exact
         type: choice
-        options: [auto, major, minor, patch, exact]
+        options: [ auto, major, minor, patch, exact ]
         default: auto
       version:
         description: Exact version for exact mode
@@ -58,7 +58,7 @@ jobs:
       tag: ${{ steps.publish.outputs.tag }}
       published: ${{ steps.publish.outputs.published }}
     steps:
-      - name: 🤖 GitHub App installation token
+      - name: 🐿️ · GitHub App installation token
         id: app
         uses: rodkisten/github/src/app-token@main
         with:
@@ -69,15 +69,17 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ steps.app.outputs.token }}
+        name: 🛸 · checkout
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: 🏗️ Optional build
+        name: 🪄 · setup-node
+      - name: 🏭 · Optional build
         if: inputs.build-command != ''
         env:
           BUILD_COMMAND: ${{ inputs.build-command }}
         run: bash -euo pipefail -c "$BUILD_COMMAND"
-      - name: 🏷️ Resolve and publish
+      - name: 🌋 · Resolve and publish
         id: publish
         uses: actions/github-script@v8
         env:

@@ -1,7 +1,7 @@
 # Generated public action. DO NOT EDIT.
 # Source: src/skip-ci/action.yml
 
-name: ⏭️ Skip CI decision
+name: 🏖️ · Skip CI decision
 description: Decide whether expensive CI jobs should be skipped while leaving a
   successful gate
 inputs:

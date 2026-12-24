@@ -1,4 +1,4 @@
-name: 📋 Rod Format PR Report
+name: 💅 · Rod Format PR Report
 description: Create or update a single formatted PR summary comment
 inputs:
   github-token:

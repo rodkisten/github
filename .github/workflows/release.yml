@@ -23,8 +23,7 @@ jobs:
     name: 🧪 Build, verify & publish
 
     if: >-
-      github.ref == 'refs/heads/main' &&
-      (
+      github.ref == 'refs/heads/main' && (
         github.event_name == 'workflow_dispatch' ||
         (
           !contains(github.event.head_commit.message || '', '[skip ci]') &&
@@ -35,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: 🔐 Validate GitHub App credentials
+      - name: 🕵️ · Validate GitHub App credentials
         env:
           BOT_APP_ID: ${{ secrets.BOT_APP_ID || vars.BOT_APP_ID }}
           BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
@@ -51,7 +50,7 @@ jobs:
             exit 1
           fi
 
-      - name: 🤖 Authenticate Rod GitHub App
+      - name: 🪪 · Authenticate Rod GitHub App
         id: app-token
         uses: rodkisten/github/src/app-token@main
         with:
@@ -61,41 +60,41 @@ jobs:
           permission-issues: write
           permission-pull-requests: write
 
-      - name: 📥 Checkout
+      - name: 🛸 · Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: true
           token: ${{ steps.app-token.outputs.token }}
 
-      - name: 🟩 Setup Node.js
+      - name: 🪄 · Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
 
-      - name: 📦 Install dependencies
+      - name: 🐿️ · Install dependencies
         run: npm ci
 
-      - name: 📦 Install code standards dependencies
+      - name: 🐿️ · Install code standards dependencies
         run: npm --prefix packages/code-standards ci --no-audit --no-fund
 
-      - name: 🔎 Typecheck
+      - name: 🧠 · Typecheck
         run: npm run typecheck
 
-      - name: 🧪 Vitest
+      - name: 🧫 · Vitest
         run: npm test
 
-      - name: 🏗️ Build all bundles
+      - name: 🏭 · Build all bundles
         run: npm run build
 
-      - name: 📋 Verify action contracts and bundles
+      - name: 🏭 · Verify action contracts and bundles
         run: node scripts/validate-actions.mjs
 
-      - name: 📚 Generate action catalog
+      - name: 🧭 · Generate action catalog
         run: npm run docs:actions
 
-      - name: 📦 Publish compiled bundles and action catalog to main
+      - name: 🏭 · Publish compiled bundles and action catalog to main
         shell: bash
         env:
           GIT_AUTHOR_NAME: ${{ steps.app-token.outputs.app-slug }}[bot]
@@ -111,12 +110,12 @@ jobs:
             git push origin HEAD:main
           fi
 
-      - name: 🟩 Setup Node.js for release
+      - name: 🌋 · Setup Node.js for release
         uses: actions/setup-node@v4
         with:
           node-version: '26.13.0'
 
-      - name: 🚀 Semantic Release
+      - name: 🌋 · Semantic Release
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           GIT_AUTHOR_NAME: ${{ steps.app-token.outputs.app-slug }}[bot]
@@ -125,7 +124,7 @@ jobs:
           GIT_COMMITTER_EMAIL: ${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com
         run: npx --no-install semantic-release
 
-      - name: 🧾 Release summary
+      - name: 🦉 · Release summary
         if: always()
         env:
           RESULT: ${{ job.status }}

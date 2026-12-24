@@ -43,7 +43,7 @@ jobs:
     outputs:
       digest: ${{ steps.image.outputs.digest }}
     steps:
-      - name: Validate immutable build request
+      - name: 🏭 · Validate immutable build request
         env:
           SOURCE_SHA: ${{ inputs.source-sha }}
           REQUEST_ID: ${{ inputs.request-id }}
@@ -72,7 +72,8 @@ jobs:
           ref: ${{ inputs.source-sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Require committed source in the default branch
+        name: 🛸 · checkout
+      - name: 🖋️ · Require committed source in the default branch
         env:
           SOURCE_SHA: ${{ inputs.source-sha }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -94,14 +95,16 @@ jobs:
           NODE
       - uses: docker/setup-qemu-action@v3
         if: contains(inputs.platforms, 'arm64')
+        name: 🪄 · setup-qemu-action
       - uses: docker/setup-buildx-action@v4
-      - name: Authenticate only the hosted runner to GHCR
+        name: 🏭 · setup-buildx-action
+      - name: 🪪 · Authenticate only the hosted runner to GHCR
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Compute immutable run tag
+      - name: 🧭 · Compute immutable run tag
         id: metadata
         env:
           TARGET_ID: ${{ inputs.target-id }}
@@ -111,7 +114,7 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY,,}/$TARGET_ID"
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "tag=$image:sha-$SOURCE_SHA-run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-      - name: Build on hosted runner and publish image
+      - name: 🏭 · Build on hosted runner and publish image
         id: image
         uses: docker/build-push-action@v7
         with:
@@ -127,7 +130,7 @@ jobs:
           sbom: true
           cache-from: type=gha,scope=rod-runtime-${{ inputs.target-id }}
           cache-to: type=gha,mode=max,scope=rod-runtime-${{ inputs.target-id }}
-      - name: Write versioned build receipt
+      - name: 🏭 · Write versioned build receipt
         env:
           SOURCE_SHA: ${{ inputs.source-sha }}
           REQUEST_ID: ${{ inputs.request-id }}
@@ -155,14 +158,14 @@ jobs:
           mkdirSync(env.RESULT_DIR,{recursive:true,mode:0o700});
           writeFileSync(join(env.RESULT_DIR,'runtime-build-result.json'),JSON.stringify(result,null,2),{mode:0o600});
           NODE
-      - name: Archive provenance receipt
+      - name: 🧭 · Archive provenance receipt
         uses: actions/upload-artifact@v4
         with:
           name: rod-build-${{ inputs.request-id }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rod-runtime-${{ inputs.request-id }}/runtime-build-result.json
           retention-days: 30
           if-no-files-found: error
-      - name: Link image and build
+      - name: 🏭 · Link image and build
         env:
           IMAGE: ${{ steps.metadata.outputs.image }}
           DIGEST: ${{ steps.image.outputs.digest }}

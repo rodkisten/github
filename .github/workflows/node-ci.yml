@@ -27,11 +27,13 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        name: 🛸 · checkout
       - uses: rodkisten/github/src/setup-node@main
         with:
           node-version: ${{ inputs.node-version }}
           working-directory: ${{ inputs.working-directory }}
-      - name: 🟦 TypeScript test/build runner
+        name: 🪄 · setup-node
+      - name: 🧫 · TypeScript test/build runner
         uses: rodkisten/github/src/node-ci@main
         with:
           working-directory: ${{ inputs.working-directory }}
@@ -39,7 +41,7 @@ jobs:
           build-command: ${{ inputs.build-command }}
           run-tests: ${{ inputs.run-tests }}
           run-build: ${{ inputs.run-build }}
-      - name: Summary
+      - name: 🦉 · Summary
         if: always()
         uses: rodkisten/github/src/ci-summary@main
         with:

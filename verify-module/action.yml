@@ -1,7 +1,7 @@
 # Generated public action. DO NOT EDIT.
 # Source: src/verify-module/action.yml
 
-name: Verify federated module
+name: 🧩 · Verify federated module
 description: Verify published discovery and immutable federation manifest
 inputs:
   origin:

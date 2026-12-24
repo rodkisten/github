@@ -85,7 +85,7 @@ jobs:
       full-run: ${{ steps.paths.outputs.full-run }}
       matrix: ${{ steps.paths.outputs.matrix }}
     steps:
-      - name: 🧬 Evaluate filters using Node 24
+      - name: 🦎 · Evaluate filters using Node 24
         id: paths
         uses: rodkisten/github/src/paths-filter@main
         with:
