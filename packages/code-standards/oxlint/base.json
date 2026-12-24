@@ -19,18 +19,13 @@
         "skipComments": true
       }
     ],
-    "eslint/complexity": ["warn", 20],
+    "eslint/complexity": ["error", 20],
     "eslint/max-depth": ["warn", 6],
     "typescript/no-explicit-any": "error",
     "eslint/max-params": ["warn", 6],
     "eslint/max-nested-callbacks": ["warn", 4]
   },
-  "ignorePatterns": [
-    "**/dist/**",
-    "**/coverage/**",
-    "**/*.generated.*",
-    "**/fixtures/**"
-  ],
+  "ignorePatterns": ["**/dist/**", "**/coverage/**", "**/*.generated.*", "**/fixtures/**"],
   "overrides": [
     {
       "files": [

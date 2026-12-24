@@ -163,7 +163,7 @@ workflow changes or tool version changes.
 
 ## Balanced quality policy
 
-Size and complexity metrics are advisory.
+File and function size metrics are advisory. Cyclomatic complexity is enforced as an error.
 
 | Metric                |    Budget |
 | --------------------- | --------: |

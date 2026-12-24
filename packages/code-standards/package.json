@@ -1,6 +1,6 @@
 {
   "name": "@rodkisten/code-standards",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Shared linting, formatting and architecture policies for Rod projects",
   "repository": {
     "type": "git",
