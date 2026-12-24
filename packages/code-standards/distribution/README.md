@@ -154,3 +154,21 @@ baseline rewrite or consumer publication.
 
 Runtime integration and native Oxlint parity are required
 before the ratchet can participate in a production gate.
+
+### Native complexity inventory
+
+Complexity values originate from native Oxlint diagnostics.
+The Oxc parser supplies structural identities and source spans.
+
+UTF-8 diagnostic offsets are converted into JavaScript
+UTF-16 source offsets before matching function spans.
+
+Named functions, bindings and class methods can participate
+in structural comparisons when their identities are unique.
+
+Anonymous, ambiguous or unmatched diagnostics remain
+unresolved and must not be silently accepted.
+
+The inventory is not yet a production lint exemption.
+The CLI and CI must validate trusted reference revisions
+before applying ratchet decisions.
