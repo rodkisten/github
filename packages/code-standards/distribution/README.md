@@ -128,3 +128,29 @@ the differential scanner. Native project gates remain active.
 Reports are persisted under:
 
 `~/.local/state/code-standards/distribution/differential/`
+
+## Complexity ratchet design
+
+The standard cyclomatic complexity budget is 20.
+
+An existing function may retain or reduce its previous
+complexity. A new function must respect the standard budget.
+An increase above both the standard budget and the previous
+complexity is a regression.
+
+Complexity improvements in one function cannot compensate
+regressions in another function.
+
+The comparison engine requires unique structural function
+identities. Ambiguous identities fail closed. Unmatched
+identities are treated as new functions.
+
+The reference inventory must be derived from a trusted Git
+revision, using the same parser, configuration and complexity
+semantics as the candidate inventory.
+
+The comparison engine alone does not authorize a lint bypass,
+baseline rewrite or consumer publication.
+
+Runtime integration and native Oxlint parity are required
+before the ratchet can participate in a production gate.
