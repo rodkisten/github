@@ -102,3 +102,29 @@ duplicating the store on a temporary filesystem.
 
 The distributor fails explicitly when this storage
 contract cannot be satisfied.
+
+### Differential rollout evidence
+
+For repositories using the exact `rod-standards lint` wrapper,
+distribution compares full diagnostics before and after the
+package update.
+
+Both analyses run in the same detached checkout. Tracked source
+content must remain unchanged, except for the explicitly permitted
+dependency manifests and workspace lock/configuration files.
+
+Evidence includes the original and target package versions,
+Oxlint versions, source digest, existing diagnostics, resolved
+diagnostics and introduced errors.
+
+Introduced errors block distribution. Existing diagnostics remain
+subject to the project's normal lint and validation gates.
+
+No baseline is created, expanded or rewritten automatically.
+
+Repositories excluded from centralized auditing do not execute
+the differential scanner. Native project gates remain active.
+
+Reports are persisted under:
+
+`~/.local/state/code-standards/distribution/differential/`

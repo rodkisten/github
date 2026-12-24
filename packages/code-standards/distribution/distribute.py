@@ -7,6 +7,17 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+
+from differential_runtime import (
+    collect as collect_differential,
+    compare_snapshots,
+    eligible as differential_eligible,
+    persist as persist_differential,
+    source_digest,
+    summarize as summarize_differential,
+)
+
+
 PACKAGE = "@rodkisten/code-standards"
 REGISTRY = "https://npm.pkg.github.com"
 
@@ -439,6 +450,49 @@ def distribute(repo, version, apply, validate_only=False):
             if not (root / "pnpm-lock.yaml").exists():
                 raise RuntimeError("Unsupported package manager")
 
+            repository = canonical_remote(
+                run(["git", "remote", "get-url", "origin"], repo)
+            )
+
+            comparison_enabled = (
+                audit_enabled(repository)
+                and differential_eligible(root)
+            )
+
+            comparison_allowed = {
+                str(path.relative_to(root))
+                for path, _, _ in consumers
+            }
+
+            comparison_allowed.update({
+                "pnpm-lock.yaml",
+                "pnpm-workspace.yaml",
+            })
+
+            before_report = None
+            before_digest = None
+
+            if comparison_enabled:
+                print(
+                    "  🔬 Collecting original lint evidence",
+                    flush=True,
+                )
+
+                run(
+                    ["pnpm", "install", "--frozen-lockfile"],
+                    root,
+                )
+
+                restore_generated_files(root)
+
+                before_digest = source_digest(
+                    root,
+                    comparison_allowed,
+                )
+
+                before_report = collect_differential(root)
+
+
             for path, section, previous in consumers:
                 data = json.loads(path.read_text())
                 data[section][PACKAGE] = version
@@ -527,7 +581,50 @@ def distribute(repo, version, apply, validate_only=False):
 
             print("  🧪 VPS validation", flush=True)
 
-            validate(root, canonical_remote(run(["git", "remote", "get-url", "origin"], repo)))
+            if before_report is not None:
+                print(
+                    "  🔬 Collecting updated lint evidence",
+                    flush=True,
+                )
+
+                after_digest = source_digest(
+                    root,
+                    comparison_allowed,
+                )
+
+                after_report = collect_differential(root)
+
+                comparison = compare_snapshots(
+                    before_report,
+                    after_report,
+                    before_digest,
+                    after_digest,
+                )
+
+                evidence = persist_differential(
+                    STATE,
+                    repository,
+                    head,
+                    comparison,
+                )
+
+                print(
+                    "  " + summarize_differential(comparison),
+                    flush=True,
+                )
+
+                print(
+                    f"  Evidence: {evidence}",
+                    flush=True,
+                )
+
+                if not comparison["ok"]:
+                    raise RuntimeError(
+                        "Differential lint introduced "
+                        f"{len(comparison['introduced'])} errors"
+                    )
+
+            validate(root, repository)
             configure_release_age(root)
             restore_generated_files(root)
 
