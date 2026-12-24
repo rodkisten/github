@@ -12,7 +12,21 @@ It resolves the exact published version, restores the `main` dependency specifie
 
 ## Validation policy
 
-Root lint is advisory during distribution only. Currently all RuntimeError failures from lint are advisory, including execution failures; tightening this distinction is pending. If a root verify script exists, it is executed; otherwise a root typecheck is required and test runs when present. Verify scripts must include the necessary build, generated types, typecheck and tests; this contract is not independently enforced yet. Functional validation failures block publication. Existing lint baselines are never automatically expanded. Safe autofix is available in the CLI but is not yet integrated into distribution.
+Balanced structural warnings are advisory. Nonzero lint
+exit codes are blocking, including execution errors and
+correctness violations. The canonical lint:ox script is
+preferred when available.
+
+A root typecheck is mandatory. Formatting checks, tests,
+build and verify run when defined. Verify cannot replace
+the mandatory typecheck.
+
+Dependency resolution uses lockfile-only operations
+followed by one frozen installation. Installed package
+versions must match the published version.
+
+Progress is persisted atomically after each consumer.
+An incomplete report has complete=false.
 
 ## Operator commands
 

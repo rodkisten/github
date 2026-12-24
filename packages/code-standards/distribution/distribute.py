@@ -275,20 +275,36 @@ def restore_generated_files(root):
 
 
 def validate(root):
-    scripts = json.loads((root / "package.json").read_text()).get("scripts", {})
-    if "lint" in scripts:
-        try:
-            run(["pnpm", "run", "lint"], root)
-        except RuntimeError as error:
-            print(f"Advisory lint: {error}", flush=True)
-    if "verify" in scripts:
-        run(["pnpm", "run", "verify"], root)
-        return
+    scripts = json.loads(
+        (root / "package.json").read_text()
+    ).get("scripts", {})
+
     if "typecheck" not in scripts:
         raise RuntimeError("Missing typecheck")
-    for name in ("typecheck", "test"):
-        if name in scripts:
-            run(["pnpm", "run", name], root)
+
+    # Balanced warnings already exit successfully.
+    # Never swallow lint execution or correctness failures.
+    lint = next(
+        (name for name in ("lint:ox", "lint") if name in scripts),
+        None,
+    )
+
+    if lint:
+        print(f"  Gate: {lint}", flush=True)
+        run(["pnpm", "run", lint], root)
+
+    for name in (
+        "format:check",
+        "typecheck",
+        "test",
+        "build",
+        "verify",
+    ):
+        if name not in scripts:
+            continue
+
+        print(f"  Gate: {name}", flush=True)
+        run(["pnpm", "run", name], root)
 
 
 def changed_files(root):
@@ -359,7 +375,11 @@ def distribute(repo, version, apply, validate_only=False):
             print(f"  📦 Resolving exact version {version}", flush=True)
 
             run(
-                ["pnpm", "install", "--no-frozen-lockfile"],
+                [
+                    "pnpm", "install",
+                    "--lockfile-only",
+                    "--no-frozen-lockfile",
+                ],
                 root,
             )
 
@@ -374,7 +394,11 @@ def distribute(repo, version, apply, validate_only=False):
             print("  🔒 Synchronizing main specifier", flush=True)
 
             run(
-                ["pnpm", "install", "--no-frozen-lockfile"],
+                [
+                    "pnpm", "install",
+                    "--lockfile-only",
+                    "--no-frozen-lockfile",
+                ],
                 root,
             )
 
@@ -455,7 +479,12 @@ def distribute(repo, version, apply, validate_only=False):
                 print("  ✓ Validation passed; no publication", flush=True)
                 return "validated"
 
-            run(["git", "add", "--", *sorted(changed & allowed)], root)
+            staged = sorted(changed & allowed)
+
+            if not staged:
+                return "up-to-date"
+
+            run(["git", "add", "--", *staged], root)
 
             run([
                 "git", "commit",
@@ -484,6 +513,32 @@ def distribute(repo, version, apply, validate_only=False):
             )
 
 
+def write_report(version, args, results, complete=False):
+    report = {
+        "version": version,
+        "apply": args.apply,
+        "validateOnly": args.validate_only,
+        "complete": complete,
+        "results": results,
+    }
+
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        dir=STATE,
+        prefix="report-",
+        suffix=".json",
+        delete=False,
+    ) as output:
+        json.dump(report, output, indent=2)
+        output.write("\n")
+        temporary = Path(output.name)
+
+    try:
+        os.replace(temporary, STATE / "latest.json")
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
@@ -497,14 +552,23 @@ def main():
     )
     args = parser.parse_args()
 
+    npm = ["npm"]
+
+    node = os.environ.get("ROD_NODE")
+    npm_cli = os.environ.get("ROD_NPM_CLI")
+
+    if node and npm_cli:
+        npm = [node, npm_cli]
+
     version = run([
-        "npm", "view", f"{PACKAGE}@main",
+        *npm, "view", f"{PACKAGE}@main",
         "version", f"--registry={REGISTRY}",
     ])
 
     print(f"🧬 Code Standards main → {version}", flush=True)
 
     results = []
+    write_report(version, args, results)
 
     for repo in discover(args.root):
         if args.repo and repo.name not in args.repo:
@@ -523,16 +587,10 @@ def main():
                 "error": str(error),
             })
 
-    report = {
-        "version": version,
-        "apply": args.apply,
-        "validateOnly": args.validate_only,
-        "results": results,
-    }
+        finally:
+            write_report(version, args, results)
 
-    (STATE / "latest.json").write_text(
-        json.dumps(report, indent=2) + "\n"
-    )
+    write_report(version, args, results, complete=True)
 
     print("\n=== 📊 DISTRIBUTION SUMMARY ===")
 
